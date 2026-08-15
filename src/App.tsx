@@ -1,0 +1,436 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { Sidebar } from './components/Sidebar';
+import { Topbar } from './components/Topbar';
+import { FileCard } from './components/FileCard';
+import { UploadModal, NoteModal } from './components/Modals';
+import { ViewerModal } from './components/ViewerModal';
+import { AuthScreen } from './components/AuthScreen';
+import { PresentationScreen } from './components/PresentationScreen';
+import { SettingsScreen } from './components/SettingsScreen';
+import { AppFile, AppNote, ViewState } from './types';
+import { Language, useTranslation } from './i18n';
+import { motion, AnimatePresence } from 'motion/react';
+import { FolderOpen } from 'lucide-react';
+
+export default function App() {
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentView, setCurrentView] = useState<ViewState>('inicio');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [language, setLanguage] = useState<Language>(() => {
+    return (localStorage.getItem('helloUserLanguage') as Language) || 'pt-BR';
+  });
+
+  const t = useTranslation(language);
+  
+  const [files, setFiles] = useState<AppFile[]>([]);
+  const [notes, setNotes] = useState<AppNote[]>([]);
+  
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
+  const [viewingItem, setViewingItem] = useState<AppFile | AppNote | null>(null);
+
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickContent, setQuickContent] = useState('');
+
+  // Load initial data
+  useEffect(() => {
+    const savedUser = localStorage.getItem('helloUserAuth');
+    if (savedUser) setCurrentUser(JSON.parse(savedUser));
+    
+    const savedFiles = localStorage.getItem('helloUserFiles');
+    const savedNotes = localStorage.getItem('helloUserNotes');
+    if (savedFiles) setFiles(JSON.parse(savedFiles));
+    if (savedNotes) setNotes(JSON.parse(savedNotes));
+
+    // Apply global settings
+    const theme = localStorage.getItem('helloUser_theme');
+    if (theme) {
+      document.body.classList.remove("tema-claro", "tema-escuro");
+      if (theme === "light") document.body.classList.add("tema-claro");
+      if (theme === "dark") document.body.classList.add("tema-escuro");
+      if (theme === "auto") {
+        const escuro = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.body.classList.add(escuro ? "tema-escuro" : "tema-claro");
+      }
+    }
+    const animations = localStorage.getItem('helloUser_animations');
+    if (animations === 'false') document.body.classList.add("sem-animacoes");
+    else document.body.classList.remove("sem-animacoes");
+
+    const glass = localStorage.getItem('helloUser_glass');
+    if (glass === 'false') document.body.classList.add("sem-vidro");
+    else document.body.classList.remove("sem-vidro");
+    
+    const lang = localStorage.getItem('helloUser_language');
+    if (lang) {
+      setLanguage(lang as Language);
+    }
+  }, []);
+
+  // Save wrappers
+  const handleLogin = (user: any) => {
+    setCurrentUser(user);
+    localStorage.setItem('helloUserAuth', JSON.stringify(user));
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    localStorage.removeItem('helloUserAuth');
+    setCurrentView('inicio');
+  };
+  const saveFiles = (newFiles: AppFile[]) => {
+    setFiles(newFiles);
+    localStorage.setItem('helloUserFiles', JSON.stringify(newFiles));
+  };
+  
+  const saveNotes = (newNotes: AppNote[]) => {
+    setNotes(newNotes);
+    localStorage.setItem('helloUserNotes', JSON.stringify(newNotes));
+  };
+
+  const handleAddFile = (file: AppFile) => {
+    saveFiles([...files, file]);
+  };
+
+  const handleAddNote = (note: AppNote) => {
+    saveNotes([...notes, note]);
+  };
+
+  const handleQuickSave = () => {
+    if (!quickTitle.trim() || !quickContent.trim()) {
+      alert(t('fillAll'));
+      return;
+    }
+    const newNote: AppNote = {
+      id: Date.now(),
+      title: quickTitle,
+      content: quickContent,
+      favorite: false,
+      trash: false,
+      date: new Date().toLocaleDateString('pt-BR')
+    };
+    saveNotes([...notes, newNote]);
+    setQuickTitle('');
+    setQuickContent('');
+  };
+
+  const handleLanguageChange = (lang: Language) => {
+    setLanguage(lang);
+    localStorage.setItem('helloUserLanguage', lang);
+  };
+
+  const handleClearData = () => {
+    if (window.confirm(t('clearConfirm'))) {
+      localStorage.removeItem("helloUserFiles");
+      localStorage.removeItem("helloUserNotes");
+      setFiles([]);
+      setNotes([]);
+      setCurrentView('inicio');
+    }
+  };
+
+  const handleToggleFavoriteFile = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    saveFiles(files.map(f => f.id === id ? { ...f, favorite: !f.favorite } : f));
+  };
+
+  const handleToggleFavoriteNote = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    saveNotes(notes.map(n => n.id === id ? { ...n, favorite: !n.favorite } : n));
+  };
+
+  const handleRestoreFile = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    if (window.confirm(t('restore'))) {
+      saveFiles(files.map(f => f.id === id ? { ...f, trash: false } : f));
+    }
+  };
+
+  const handleRestoreNote = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    if (window.confirm(t('restore'))) {
+      saveNotes(notes.map(n => n.id === id ? { ...n, trash: false } : n));
+    }
+  };
+
+  const handleMoveToTrashFile = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    saveFiles(files.map(f => f.id === id ? { ...f, trash: true, favorite: false } : f));
+  };
+  
+  const handleMoveToTrashNote = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    saveNotes(notes.map(n => n.id === id ? { ...n, trash: true, favorite: false } : n));
+  };
+
+  const handlePermanentDeleteFile = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    saveFiles(files.filter(f => f.id !== id));
+  };
+
+  const handlePermanentDeleteNote = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    saveNotes(notes.filter(n => n.id !== id));
+  };
+
+  const activeFiles = files.filter(f => !f.trash);
+  const activeNotes = notes.filter(n => !n.trash);
+  
+  const allActiveItems = useMemo(() => {
+    const list = [...activeFiles, ...activeNotes].sort((a, b) => b.id - a.id);
+    if (!searchQuery) return list;
+    const lowerQuery = searchQuery.toLowerCase();
+    return list.filter(item => {
+      const name = 'title' in item ? item.title : (item as AppFile).name;
+      return name.toLowerCase().includes(lowerQuery);
+    });
+  }, [activeFiles, activeNotes, searchQuery]);
+
+  const favorites = allActiveItems.filter(item => item.favorite);
+  
+  const trashItems = useMemo(() => {
+    return [...files.filter(f => f.trash), ...notes.filter(n => n.trash)].sort((a, b) => b.id - a.id);
+  }, [files, notes]);
+
+  const stats = {
+    files: activeFiles.length,
+    notes: activeNotes.length,
+    favorites: favorites.length,
+    protected: activeFiles.filter(f => f.password).length + activeNotes.filter(n => n.password).length
+  };
+
+  const renderEmptyState = (icon: string, message: string, subMessage?: string) => (
+    <div className="col-span-full min-h-[220px] flex flex-col justify-center items-center text-center text-[#666] bg-white/[0.018] border border-dashed border-white/[0.1] rounded-[18px] p-6">
+      <div className="text-4xl mb-4">{icon}</div>
+      <p>{message}</p>
+      {subMessage && <p className="mt-2 text-sm">{subMessage}</p>}
+    </div>
+  );
+
+  const [showPresentation, setShowPresentation] = useState(!localStorage.getItem('helloHasSeenPresentation'));
+
+  if (!currentUser) {
+    return (
+      <AnimatePresence mode="wait">
+        {showPresentation ? (
+          <PresentationScreen key="presentation" onStart={() => {
+            setShowPresentation(false);
+            localStorage.setItem('helloHasSeenPresentation', 'true');
+          }} />
+        ) : (
+          <motion.div key="auth" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} className="w-full h-full">
+            <AuthScreen 
+              onLogin={handleLogin}
+              language={language}
+              onLanguageChange={handleLanguageChange}
+              t={t}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen">
+      <Sidebar 
+        currentView={currentView}
+        onChangeView={setCurrentView}
+        onOpenNoteModal={() => setIsNoteModalOpen(true)}
+        t={t}
+        currentUser={currentUser}
+      />
+
+      <main className="flex-1 ml-[70px] md:ml-[250px] p-[25px_20px] md:p-[32px_38px] transition-all max-w-[1400px]">
+        <Topbar 
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          language={language}
+          onLanguageChange={handleLanguageChange}
+          t={t}
+          user={currentUser}
+          onLogout={handleLogout}
+        />
+
+        {currentView === 'inicio' && (
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
+            <header>
+              <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">
+                {t('welcome').replace('User', currentUser.name.split(' ')[0])}
+              </h1>
+              <p className="text-[#777] text-[14px] mb-[32px]">{t('subtitle')}</p>
+            </header>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-[15px] mb-[40px]">
+              <div className="stat-card-custom rounded-[18px] p-[22px] min-h-[120px]">
+                <h3 className="text-[30px] font-[800] mb-[6px]">{stats.files}</h3>
+                <p className="text-[#777] text-[13px] uppercase">{t('files')}</p>
+              </div>
+              <div className="stat-card-custom rounded-[18px] p-[22px] min-h-[120px]">
+                <h3 className="text-[30px] font-[800] mb-[6px]">{stats.notes}</h3>
+                <p className="text-[#777] text-[13px] uppercase">{t('notes')}</p>
+              </div>
+              <div className="stat-card-custom rounded-[18px] p-[22px] min-h-[120px]">
+                <h3 className="text-[30px] font-[800] mb-[6px]">{stats.favorites}</h3>
+                <p className="text-[#777] text-[13px] uppercase">{t('favorites')}</p>
+              </div>
+              <div className="stat-card-custom rounded-[18px] p-[22px] min-h-[120px]">
+                <h3 className="text-[30px] font-[800] mb-[6px]">{stats.protected}</h3>
+                <p className="text-[#777] text-[13px] uppercase">{t('protected')}</p>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between items-center mb-[18px]">
+                <h2 className="text-[20px] font-[700]">{t('yourFiles')}</h2>
+                <button 
+                  onClick={() => setIsUploadModalOpen(true)}
+                  className="border-none px-[18px] py-[12px] rounded-[11px] bg-white text-black text-[13px] font-[700] transition-all duration-200 hover:-translate-y-[2px] hover:shadow-[0_10px_35px_rgba(255,255,255,0.12)] active:translate-y-0 cursor-pointer"
+                >
+                  {t('add')}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-[16px]">
+                {allActiveItems.length === 0 ? renderEmptyState('📂', t('noFiles'), t('noFilesSub')) : allActiveItems.map(item => (
+                  <FileCard 
+                    key={`item-${item.id}`}
+                    item={item}
+                    isNote={'title' in item}
+                    onToggleFavorite={'title' in item ? handleToggleFavoriteNote : handleToggleFavoriteFile}
+                    onDelete={'title' in item ? handleMoveToTrashNote : handleMoveToTrashFile}
+                    onClick={setViewingItem}
+                    t={t}
+                  />
+                ))}
+              </div>
+            </div>
+          </motion.section>
+        )}
+
+        {currentView === 'arquivos' && (
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
+            <header>
+              <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">{t('filesTitle')}</h1>
+              <p className="text-[#777] text-[14px] mb-[32px]">{t('filesSubtitle')}</p>
+            </header>
+
+            {/* Quick Add / Save System */}
+            <div className="bg-[#1e1e1e] border border-white/10 rounded-[18px] p-[24px] max-w-2xl w-full">
+              <input
+                type="text"
+                placeholder={t('noteTitle')}
+                value={quickTitle}
+                onChange={(e) => setQuickTitle(e.target.value)}
+                className="w-full bg-[#222] text-white border-none rounded-[8px] p-[12px] mb-[8px] outline-none placeholder:text-[#888] focus:ring-2 focus:ring-[#6c5ce7]/50 transition-all"
+              />
+              <textarea
+                placeholder={t('noteContent')}
+                value={quickContent}
+                onChange={(e) => setQuickContent(e.target.value)}
+                className="w-full bg-[#222] text-white border-none rounded-[8px] p-[12px] mb-[12px] min-h-[100px] outline-none placeholder:text-[#888] focus:ring-2 focus:ring-[#6c5ce7]/50 transition-all resize-y"
+              ></textarea>
+              <button
+                onClick={handleQuickSave}
+                className="w-full bg-[#6c5ce7] hover:bg-[#5849c4] text-white font-bold py-[12px] px-[20px] rounded-[8px] transition-colors border-none cursor-pointer"
+              >
+                💾 Adicionar e Salvar
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-[16px] mt-4">
+              {allActiveItems.length === 0 ? renderEmptyState('📂', t('noFiles')) : allActiveItems.map(item => (
+                <FileCard 
+                  key={`item-${item.id}`}
+                  item={item}
+                  isNote={'title' in item}
+                  onToggleFavorite={'title' in item ? handleToggleFavoriteNote : handleToggleFavoriteFile}
+                  onDelete={'title' in item ? handleMoveToTrashNote : handleMoveToTrashFile}
+                  onClick={setViewingItem}
+                  t={t}
+                />
+              ))}
+            </div>
+          </motion.section>
+        )}
+
+        {currentView === 'favoritos' && (
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
+            <header>
+              <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">⭐ {t('favorites')}</h1>
+              <p className="text-[#777] text-[14px] mb-[32px]">{t('yourImportantFiles')}</p>
+            </header>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-[16px]">
+              {favorites.length === 0 ? renderEmptyState('⭐', t('noFavorites')) : favorites.map(item => (
+                <FileCard 
+                  key={`item-${item.id}`}
+                  item={item}
+                  isNote={'title' in item}
+                  onToggleFavorite={'title' in item ? handleToggleFavoriteNote : handleToggleFavoriteFile}
+                  onDelete={'title' in item ? handleMoveToTrashNote : handleMoveToTrashFile}
+                  onClick={setViewingItem}
+                  t={t}
+                />
+              ))}
+            </div>
+          </motion.section>
+        )}
+
+        {currentView === 'lixeira' && (
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
+            <header>
+              <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">🗑️ {t('bin')}</h1>
+              <p className="text-[#777] text-[14px] mb-[32px]">{t('recentlyDeleted')}</p>
+            </header>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-[16px]">
+              {trashItems.length === 0 ? renderEmptyState('🗑️', t('emptyTrash')) : trashItems.map(item => (
+                <FileCard 
+                  key={`trash-${item.id}`}
+                  item={item}
+                  isNote={'title' in item}
+                  onToggleFavorite={() => {}}
+                  onClick={() => {}}
+                  onRestore={'title' in item ? handleRestoreNote : handleRestoreFile}
+                  onDelete={'title' in item ? handlePermanentDeleteNote : handlePermanentDeleteFile}
+                  t={t}
+                />
+              ))}
+            </div>
+          </motion.section>
+        )}
+
+        {currentView === 'configuracoes' && (
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+            <SettingsScreen 
+              language={language}
+              onLanguageChange={handleLanguageChange}
+              onLogout={handleLogout}
+              currentUser={currentUser}
+              t={t}
+            />
+          </motion.section>
+        )}
+      </main>
+
+      <UploadModal 
+        isOpen={isUploadModalOpen} 
+        onClose={() => setIsUploadModalOpen(false)} 
+        onSave={handleAddFile} 
+        t={t}
+      />
+      
+      <NoteModal 
+        isOpen={isNoteModalOpen} 
+        onClose={() => setIsNoteModalOpen(false)} 
+        onSave={handleAddNote} 
+        t={t}
+      />
+
+      <ViewerModal
+        item={viewingItem}
+        onClose={() => setViewingItem(null)}
+        t={t}
+      />
+    </div>
+  );
+}
