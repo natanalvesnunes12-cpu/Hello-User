@@ -7,6 +7,11 @@ import { ViewerModal } from './components/ViewerModal';
 import { AuthScreen } from './components/AuthScreen';
 import { PresentationScreen } from './components/PresentationScreen';
 import { SettingsScreen } from './components/SettingsScreen';
+import DiceWaveField from './components/DiceWaveField';
+import DottedBackground from './components/DottedBackground';
+import InfiniteStairs from './components/InfiniteStairs';
+import PixelReveal from './components/PixelReveal';
+import AsciiFire from './components/AsciiFire';
 import { AppFile, AppNote, ViewState } from './types';
 import { Language, useTranslation } from './i18n';
 import { motion, AnimatePresence } from 'motion/react';
@@ -78,6 +83,21 @@ export default function App() {
     localStorage.removeItem('helloUserAuth');
     setCurrentView('inicio');
   };
+
+  const handleUpdateUser = (updatedUser: any) => {
+    setCurrentUser(updatedUser);
+    localStorage.setItem('helloUserAuth', JSON.stringify(updatedUser));
+    
+    // update in mock users if not github
+    if (updatedUser.email) {
+      const users = JSON.parse(localStorage.getItem('helloMockUsers') || '{}');
+      if (users[updatedUser.email]) {
+        users[updatedUser.email] = updatedUser;
+        localStorage.setItem('helloMockUsers', JSON.stringify(users));
+      }
+    }
+  };
+
   const saveFiles = (newFiles: AppFile[]) => {
     setFiles(newFiles);
     localStorage.setItem('helloUserFiles', JSON.stringify(newFiles));
@@ -141,16 +161,12 @@ export default function App() {
 
   const handleRestoreFile = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
-    if (window.confirm(t('restore'))) {
-      saveFiles(files.map(f => f.id === id ? { ...f, trash: false } : f));
-    }
+    saveFiles(files.map(f => f.id === id ? { ...f, trash: false } : f));
   };
 
   const handleRestoreNote = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
-    if (window.confirm(t('restore'))) {
-      saveNotes(notes.map(n => n.id === id ? { ...n, trash: false } : n));
-    }
+    saveNotes(notes.map(n => n.id === id ? { ...n, trash: false } : n));
   };
 
   const handleMoveToTrashFile = (e: React.MouseEvent, id: number) => {
@@ -200,7 +216,7 @@ export default function App() {
   };
 
   const renderEmptyState = (icon: string, message: string, subMessage?: string) => (
-    <div className="col-span-full min-h-[220px] flex flex-col justify-center items-center text-center text-[#666] bg-white/[0.018] border border-dashed border-white/[0.1] rounded-[18px] p-6">
+    <div className="col-span-full min-h-[220px] flex flex-col justify-center items-center text-center text-[#666] bg-black/40 backdrop-blur-[12px] border border-dashed border-white/[0.1] rounded-[18px] p-6">
       <div className="text-4xl mb-4">{icon}</div>
       <p>{message}</p>
       {subMessage && <p className="mt-2 text-sm">{subMessage}</p>}
@@ -253,13 +269,17 @@ export default function App() {
         />
 
         {currentView === 'inicio' && (
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
-            <header>
-              <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">
-                {t('welcome').replace('User', currentUser.name.split(' ')[0])}
-              </h1>
-              <p className="text-[#777] text-[14px] mb-[32px]">{t('subtitle')}</p>
-            </header>
+          <>
+            <div className="fixed inset-0 z-[-1] opacity-70 dark:opacity-40">
+              <DiceWaveField background="transparent" baseColor="#888888" accentColor="#6c5ce7" glow="rgba(108, 92, 231, 0.05)" />
+            </div>
+            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
+              <header>
+                <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">
+                  {t('welcome').replace('User', currentUser.name.split(' ')[0])}
+                </h1>
+                <p className="text-[#777] text-[14px] mb-[32px]">{t('subtitle')}</p>
+              </header>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-[15px] mb-[40px]">
               <div className="stat-card-custom rounded-[18px] p-[22px] min-h-[120px]">
@@ -306,37 +326,27 @@ export default function App() {
               </div>
             </div>
           </motion.section>
+          </>
         )}
 
         {currentView === 'arquivos' && (
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
+          <>
+            <div className="fixed inset-0 z-[-1] opacity-70 dark:opacity-40">
+              <DottedBackground 
+                bgColor="transparent" 
+                colors={["#6c5ce7", "#4834d4", "#292929", "#111111"]}
+                cellSize={20}
+                gamma={4}
+                useGlyphAtlas={false}
+              />
+            </div>
+            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
             <header>
               <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">{t('filesTitle')}</h1>
               <p className="text-[#777] text-[14px] mb-[32px]">{t('filesSubtitle')}</p>
             </header>
 
-            {/* Quick Add / Save System */}
-            <div className="bg-[#1e1e1e] border border-white/10 rounded-[18px] p-[24px] max-w-2xl w-full">
-              <input
-                type="text"
-                placeholder={t('noteTitle')}
-                value={quickTitle}
-                onChange={(e) => setQuickTitle(e.target.value)}
-                className="w-full bg-[#222] text-white border-none rounded-[8px] p-[12px] mb-[8px] outline-none placeholder:text-[#888] focus:ring-2 focus:ring-[#6c5ce7]/50 transition-all"
-              />
-              <textarea
-                placeholder={t('noteContent')}
-                value={quickContent}
-                onChange={(e) => setQuickContent(e.target.value)}
-                className="w-full bg-[#222] text-white border-none rounded-[8px] p-[12px] mb-[12px] min-h-[100px] outline-none placeholder:text-[#888] focus:ring-2 focus:ring-[#6c5ce7]/50 transition-all resize-y"
-              ></textarea>
-              <button
-                onClick={handleQuickSave}
-                className="w-full bg-[#6c5ce7] hover:bg-[#5849c4] text-white font-bold py-[12px] px-[20px] rounded-[8px] transition-colors border-none cursor-pointer"
-              >
-                💾 Adicionar e Salvar
-              </button>
-            </div>
+
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-[16px] mt-4">
               {allActiveItems.length === 0 ? renderEmptyState('📂', t('noFiles')) : allActiveItems.map(item => (
@@ -352,10 +362,18 @@ export default function App() {
               ))}
             </div>
           </motion.section>
+          </>
         )}
 
         {currentView === 'favoritos' && (
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
+          <>
+            <div className="fixed inset-0 z-[-1] opacity-70 dark:opacity-40">
+              <PixelReveal 
+                background="transparent" 
+                palette={["#6c5ce7", "#4834d4", "#111111"]}
+              />
+            </div>
+            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
             <header>
               <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">⭐ {t('favorites')}</h1>
               <p className="text-[#777] text-[14px] mb-[32px]">{t('yourImportantFiles')}</p>
@@ -374,10 +392,21 @@ export default function App() {
               ))}
             </div>
           </motion.section>
+          </>
         )}
 
         {currentView === 'lixeira' && (
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
+          <>
+            <div className="fixed inset-0 z-[-1] opacity-70 dark:opacity-40">
+              <AsciiFire 
+                backgroundColor="transparent" 
+                palette="custom" 
+                shades={["#111111", "#292929", "#4834d4", "#6c5ce7", "#a29bfe", "#ffffff"]} 
+                sparkColor="#a29bfe"
+                style={{ width: "100%", height: "100%" }}
+              />
+            </div>
+            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
             <header>
               <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">🗑️ {t('bin')}</h1>
               <p className="text-[#777] text-[14px] mb-[32px]">{t('recentlyDeleted')}</p>
@@ -397,18 +426,30 @@ export default function App() {
               ))}
             </div>
           </motion.section>
+          </>
         )}
 
         {currentView === 'configuracoes' && (
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-            <SettingsScreen 
-              language={language}
-              onLanguageChange={handleLanguageChange}
-              onLogout={handleLogout}
-              currentUser={currentUser}
-              t={t}
-            />
-          </motion.section>
+          <>
+            <div className="fixed inset-0 z-[-1] opacity-60 dark:opacity-30">
+              <InfiniteStairs 
+                background="transparent" 
+                baseColor="#888888" 
+                accentColor="#6c5ce7" 
+                accentMix={30}
+              />
+            </div>
+            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+              <SettingsScreen 
+                language={language}
+                onLanguageChange={handleLanguageChange}
+                onLogout={handleLogout}
+                currentUser={currentUser}
+                onUpdateUser={handleUpdateUser}
+                t={t}
+              />
+            </motion.section>
+          </>
         )}
       </main>
 
@@ -417,6 +458,9 @@ export default function App() {
         onClose={() => setIsUploadModalOpen(false)} 
         onSave={handleAddFile} 
         t={t}
+        currentImageCount={files.filter(f => f.type?.startsWith('image/') && !f.trash).length}
+        isGuest={currentUser?.isGuest}
+        totalFilesCount={files.filter(f => !f.trash).length}
       />
       
       <NoteModal 

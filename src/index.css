@@ -50,7 +50,8 @@ body {
 .stat-card-custom {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.015));
+  background: linear-gradient(145deg, rgba(0,0,0,.6), rgba(0,0,0,.3));
+  backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   transition: .25s;
 }
@@ -119,19 +120,192 @@ body.sem-vidro * {
   backdrop-filter: none !important;
 }
 
+/* =====================================================
+   HELLO, USER — TEMA CLARO
+===================================================== */
+
 body.tema-claro {
-  background: #f0f0f0 !important;
+    background: #f5f5f5;
+    color: #111;
+}
+
+/* Textos gerais */
+body.tema-claro h1,
+body.tema-claro h2,
+body.tema-claro h3,
+body.tema-claro h4,
+body.tema-claro h5,
+body.tema-claro h6,
+body.tema-claro p,
+body.tema-claro span,
+body.tema-claro label,
+body.tema-claro li,
+body.tema-claro a,
+body.tema-claro div {
+    color: #111;
+}
+
+/* Logo */
+body.tema-claro .nav-logo {
+    color: #111;
+}
+body.tema-claro .nav-logo span {
+    color: #555;
+}
+
+/* Título principal */
+body.tema-claro .title {
+    background: linear-gradient(180deg, #111 10%, #333 55%, #666 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* Subtítulo */
+body.tema-claro .subtitle {
+    color: #222;
+}
+
+/* Descrição */
+body.tema-claro .description {
+    color: #555;
+}
+
+/* Navbar */
+body.tema-claro .navbar {
+    background: rgba(255,255,255,.75);
+    border-bottom: 1px solid rgba(0,0,0,.1);
+    backdrop-filter: blur(20px);
+}
+
+/* Botão da navbar */
+body.tema-claro .nav-button {
+    background: #111;
+    color: #fff;
+    border-color: #111;
+}
+body.tema-claro .nav-button:hover {
+    background: #333;
+}
+
+/* Cards */
+body.tema-claro .feature {
+    background: linear-gradient(145deg, #ffffff, #eeeeee);
+    border: 1px solid rgba(0,0,0,.1);
+}
+body.tema-claro .feature h3 {
+    color: #111;
+}
+body.tema-claro .feature p {
+    color: #555;
+}
+
+/* Eyebrow */
+body.tema-claro .eyebrow {
+    color: #444;
+    background: rgba(0,0,0,.04);
+    border-color: rgba(0,0,0,.1);
+}
+
+/* Botão secundário */
+body.tema-claro .secondary {
+    background: rgba(0,0,0,.04);
+    color: #111;
+    border-color: rgba(0,0,0,.15);
+}
+body.tema-claro .secondary:hover {
+    background: rgba(0,0,0,.09);
+}
+
+/* Footer */
+body.tema-claro .footer {
+    color: #666;
+    border-top: 1px solid rgba(0,0,0,.1);
+}
+
+/* Inputs */
+body.tema-claro input,
+body.tema-claro textarea,
+body.tema-claro select {
+    background: #fff;
+    color: #111;
+    border: 1px solid #ccc;
+}
+body.tema-claro input::placeholder,
+body.tema-claro textarea::placeholder {
+    color: #777;
+}
+
+/* Select */
+body.tema-claro select option {
+    background: #fff;
+    color: #111;
+}
+
+/* =====================================================
+   ÍCONES
+===================================================== */
+body.tema-claro .icon {
+    color: #111;
+}
+
+/* =====================================================
+   LINKS
+===================================================== */
+body.tema-claro a {
+    color: #111;
+}
+
+/* =====================================================
+   TEXTO SECUNDÁRIO
+===================================================== */
+body.tema-claro .muted,
+body.tema-claro .secondary-text,
+body.tema-claro .description,
+body.tema-claro small {
+    color: #666;
+}
+
+/* =====================================================
+   FUNDO
+===================================================== */
+body.tema-claro .background,
+body.tema-claro {
+    background: radial-gradient(circle at 50% 0%, rgba(0,0,0,.08), transparent 35%), linear-gradient(135deg, #ffffff, #eeeeee, #dddddd);
+}
+
+/* =====================================================
+   BRILHO
+===================================================== */
+body.tema-claro .glow {
+    background: #000;
+    opacity: .025;
+}
+
+/* =====================================================
+   AVISOS
+===================================================== */
+body.tema-claro #helloUserAviso {
+    background: #111 !important;
+    color: #fff !important;
+}
+
+/* Overrides needed for Tailwind classes interacting with tema-claro */
+body.tema-claro .text-white,
+body.tema-claro .text-\[\#aaa\],
+body.tema-claro .text-\[\#777\] {
   color: #111 !important;
 }
 
-body.tema-claro * {
-  border-color: rgba(0, 0, 0, 0.1) !important;
-}
-
-body.tema-claro .text-white {
-  color: #111 !important;
-}
-
+body.tema-claro .bg-white\/\[0\.08\],
+body.tema-claro .bg-white\/\[0\.025\],
+body.tema-claro .bg-white\/\[0\.05\],
 body.tema-claro .bg-white\/\[0\.03\] {
   background: rgba(0, 0, 0, 0.03) !important;
+}
+
+body.tema-claro .border-white\/\[0\.1\],
+body.tema-claro .border-white\/\[0\.12\],
+body.tema-claro .border-white\/\[0\.05\] {
+  border-color: rgba(0, 0, 0, 0.1) !important;
 }

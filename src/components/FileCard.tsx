@@ -14,6 +14,10 @@ interface FileCardProps {
 }
 
 export function FileCard({ item, isNote, onToggleFavorite, onClick, onRestore, onDelete, t }: FileCardProps) {
+  const isImage = !isNote && (item as AppFile).type?.startsWith('image/');
+  const imageUrl = isImage ? (item as AppFile).data : null;
+  const isLocked = !!item.password;
+
   const getIcon = () => {
     if (isNote) return <FileText size={28} className="text-gray-200" />;
     
@@ -32,16 +36,37 @@ export function FileCard({ item, isNote, onToggleFavorite, onClick, onRestore, o
   return (
     <div 
       onClick={() => onClick(item)}
-      className="file-card-custom rounded-[18px] p-[21px] min-h-[185px] flex flex-col cursor-pointer group"
+      className="file-card-custom relative overflow-hidden rounded-[18px] p-[21px] min-h-[185px] flex flex-col cursor-pointer group"
     >
+      {imageUrl && (
+        <>
+          <div 
+            className={`absolute inset-0 z-0 transition-opacity duration-300 bg-cover bg-center ${isLocked ? 'opacity-30 blur-xl grayscale' : 'opacity-20 group-hover:opacity-40'}`}
+            style={{ backgroundImage: `url(${imageUrl})` }}
+          />
+          <div className="absolute inset-0 z-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+        </>
+      )}
+
       {item.password && (
-        <div className="absolute top-[16px] right-[16px] text-[14px] opacity-80 z-10 text-white">
+        <div className="absolute top-[16px] right-[16px] text-[14px] opacity-100 z-20 text-white bg-black/40 p-2 rounded-full backdrop-blur-md">
           <Lock size={14} />
         </div>
       )}
       
-      <div className="w-[58px] h-[58px] flex items-center justify-center mb-[25px] rounded-[15px] bg-white/[0.055] border border-white/[0.07] shrink-0 z-10">
-        {getIcon()}
+      <div className="w-[58px] h-[58px] flex items-center justify-center mb-[25px] rounded-[15px] bg-white/[0.055] border border-white/[0.07] shrink-0 z-10 overflow-hidden relative">
+        {imageUrl && !isLocked ? (
+          <img src={imageUrl} alt={displayName} className="w-full h-full object-cover" />
+        ) : imageUrl && isLocked ? (
+          <div className="w-full h-full relative">
+            <img src={imageUrl} alt={displayName} className="w-full h-full object-cover blur-md grayscale opacity-50" />
+            <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+              <Lock size={20} className="text-white drop-shadow-md" />
+            </div>
+          </div>
+        ) : (
+          getIcon()
+        )}
       </div>
       
       <div className="mt-auto relative z-10">

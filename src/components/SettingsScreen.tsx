@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { User, Palette, Globe, Lock, Folder, HardDrive, Bell, Brain, Info } from 'lucide-react';
-import { Language, LANGUAGES } from '../i18n';
+import { User, Camera } from 'lucide-react';
+import { Language } from '../i18n';
 
 interface SettingsScreenProps {
   language: Language;
   onLanguageChange: (lang: Language) => void;
   onLogout: () => void;
   currentUser: any;
+  onUpdateUser: (user: any) => void;
   t: (key: any) => string;
 }
 
-export function SettingsScreen({ language, onLanguageChange, onLogout, currentUser, t }: SettingsScreenProps) {
+export function SettingsScreen({ language, onLanguageChange, onLogout, currentUser, onUpdateUser, t }: SettingsScreenProps) {
   const [config, setConfig] = useState({
     username: currentUser?.name || '',
     email: currentUser?.email || '',
@@ -190,6 +191,25 @@ export function SettingsScreen({ language, onLanguageChange, onLogout, currentUs
     }
   };
 
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (!file.type.startsWith('image/')) {
+      mostrarAviso("Por favor, selecione uma imagem válida.");
+      return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target?.result as string;
+      onUpdateUser({ ...currentUser, photo: dataUrl });
+      mostrarAviso("Foto de perfil atualizada ✓");
+    };
+    reader.readAsDataURL(file);
+    e.target.value = ''; // Reset input
+  };
+
   const handleChangePassword = () => {
     const senha = prompt("Digite a nova senha:");
     if (!senha) return;
@@ -220,13 +240,29 @@ export function SettingsScreen({ language, onLanguageChange, onLogout, currentUs
 
       {/* Conta */}
       <section className="mb-[20px] p-[22px] bg-gradient-to-br from-white/[0.06] to-white/[0.015] border border-white/[0.08] rounded-[18px]">
-        <div className="flex items-center gap-[12px] mb-[18px]">
-          <div className="w-[40px] h-[40px] flex items-center justify-center rounded-[11px] bg-white/[0.06]">
-            <User size={20} />
+        <div className="flex items-center gap-[15px] mb-[22px]">
+          <div className="relative group cursor-pointer w-[56px] h-[56px]">
+            {currentUser?.photo ? (
+              <img src={currentUser.photo} alt={currentUser.name} className="w-full h-full rounded-[14px] object-cover border border-white/[0.1] bg-[#111]" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center rounded-[14px] bg-white/[0.06] border border-white/[0.1]">
+                <User size={24} className="text-[#888]" />
+              </div>
+            )}
+            <div className="absolute inset-0 bg-black/60 rounded-[14px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <Camera size={20} className="text-white" />
+            </div>
+            <input 
+              type="file" 
+              accept="image/*" 
+              onChange={handlePhotoUpload} 
+              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+              title="Trocar foto de perfil"
+            />
           </div>
           <div>
-            <h2 className="text-[17px] font-bold">{t('account')}</h2>
-            <p className="text-[#666] text-[12px] mt-[4px]">{t('accountDesc')}</p>
+            <h2 className="text-[19px] font-bold tracking-tight">{t('account')}</h2>
+            <p className="text-[#777] text-[13px] mt-[2px]">{t('accountDesc')}</p>
           </div>
         </div>
 
@@ -279,336 +315,12 @@ export function SettingsScreen({ language, onLanguageChange, onLogout, currentUs
         </div>
       </section>
 
-      {/* Aparência */}
-      <section className="mb-[20px] p-[22px] bg-gradient-to-br from-white/[0.06] to-white/[0.015] border border-white/[0.08] rounded-[18px]">
-        <div className="flex items-center gap-[12px] mb-[18px]">
-          <div className="w-[40px] h-[40px] flex items-center justify-center rounded-[11px] bg-white/[0.06]">
-            <Palette size={20} />
-          </div>
-          <div>
-            <h2 className="text-[17px] font-bold">{t('appearance')}</h2>
-            <p className="text-[#666] text-[12px] mt-[4px]">{t('appearanceDesc')}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('themeField')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('themeDesc')}</p>
-          </div>
-          <select 
-            value={config.theme} 
-            onChange={(e) => updateConfig('theme', e.target.value)}
-            className="w-full sm:w-[220px] p-[11px] text-white bg-[#111] border border-white/[0.1] rounded-[10px] outline-none cursor-pointer"
-          >
-            <option value="dark" className="bg-[#111] text-white">{t('themeDark')}</option>
-            <option value="light" className="bg-[#111] text-white">{t('themeLight')}</option>
-            <option value="auto" className="bg-[#111] text-white">{t('themeAuto')}</option>
-          </select>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('animationsField')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('animationsDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.animations} onChange={(e) => updateConfig('animations', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('glassField')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('glassDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.glass} onChange={(e) => updateConfig('glass', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-      </section>
-
-      {/* Idioma */}
-      <section className="mb-[20px] p-[22px] bg-gradient-to-br from-white/[0.06] to-white/[0.015] border border-white/[0.08] rounded-[18px]">
-        <div className="flex items-center gap-[12px] mb-[18px]">
-          <div className="w-[40px] h-[40px] flex items-center justify-center rounded-[11px] bg-white/[0.06]">
-            <Globe size={20} />
-          </div>
-          <div>
-            <h2 className="text-[17px] font-bold">{t('languageSettings')}</h2>
-            <p className="text-[#666] text-[12px] mt-[4px]">{t('languageDesc')}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('siteLanguage')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('siteLanguageDesc')}</p>
-          </div>
-          <select 
-            value={language} 
-            onChange={(e) => onLanguageChange(e.target.value as Language)}
-            className="w-full sm:w-[220px] p-[11px] text-white bg-[#111] border border-white/[0.1] rounded-[10px] outline-none cursor-pointer"
-          >
-            {LANGUAGES.map(lang => (
-              <option key={lang.code} value={lang.code} className="bg-[#111] text-white">{lang.label}</option>
-            ))}
-          </select>
-        </div>
-      </section>
-
-      {/* Privacidade */}
-      <section className="mb-[20px] p-[22px] bg-gradient-to-br from-white/[0.06] to-white/[0.015] border border-white/[0.08] rounded-[18px]">
-        <div className="flex items-center gap-[12px] mb-[18px]">
-          <div className="w-[40px] h-[40px] flex items-center justify-center rounded-[11px] bg-white/[0.06]">
-            <Lock size={20} />
-          </div>
-          <div>
-            <h2 className="text-[17px] font-bold">{t('privacy')}</h2>
-            <p className="text-[#666] text-[12px] mt-[4px]">{t('privacyDesc')}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('autoLock')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('autoLockDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.autoLock} onChange={(e) => updateConfig('autoLock', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('confirmDeleteSetting')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('confirmDeleteDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.confirmDelete} onChange={(e) => updateConfig('confirmDelete', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-      </section>
-
-      {/* Arquivos */}
-      <section className="mb-[20px] p-[22px] bg-gradient-to-br from-white/[0.06] to-white/[0.015] border border-white/[0.08] rounded-[18px]">
-        <div className="flex items-center gap-[12px] mb-[18px]">
-          <div className="w-[40px] h-[40px] flex items-center justify-center rounded-[11px] bg-white/[0.06]">
-            <Folder size={20} />
-          </div>
-          <div>
-            <h2 className="text-[17px] font-bold">{t('filesSettings')}</h2>
-            <p className="text-[#666] text-[12px] mt-[4px]">{t('filesSettingsDesc')}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('fileView')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('fileViewDesc')}</p>
-          </div>
-          <select 
-            value={config.fileView} 
-            onChange={(e) => updateConfig('fileView', e.target.value)}
-            className="w-full sm:w-[220px] p-[11px] text-white bg-[#111] border border-white/[0.1] rounded-[10px] outline-none cursor-pointer"
-          >
-            <option value="grid" className="bg-[#111] text-white">{t('viewGrid')}</option>
-            <option value="list" className="bg-[#111] text-white">{t('viewList')}</option>
-          </select>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('autoSave')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('autoSaveDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.autoSave} onChange={(e) => updateConfig('autoSave', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('trashSetting')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('trashDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.trash} onChange={(e) => updateConfig('trash', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-      </section>
-
-      {/* Armazenamento */}
-      <section className="mb-[20px] p-[22px] bg-gradient-to-br from-white/[0.06] to-white/[0.015] border border-white/[0.08] rounded-[18px]">
-        <div className="flex items-center gap-[12px] mb-[18px]">
-          <div className="w-[40px] h-[40px] flex items-center justify-center rounded-[11px] bg-white/[0.06]">
-            <HardDrive size={20} />
-          </div>
-          <div>
-            <h2 className="text-[17px] font-bold">{t('storage')}</h2>
-            <p className="text-[#666] text-[12px] mt-[4px]">{t('storageDesc')}</p>
-          </div>
-        </div>
-
-        <div className="mt-[10px]">
-          <div className="w-full h-[8px] bg-[#222] rounded-[20px] overflow-hidden">
-            <div className="w-[32%] h-full bg-gradient-to-r from-[#555] to-white rounded-[20px]"></div>
-          </div>
-          <div className="flex justify-between mt-[9px] text-[#777] text-[12px]">
-            <span>{t('storageUsed')}</span>
-            <span>10 GB</span>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] mt-[10px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('clearCache')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('clearCacheDesc')}</p>
-          </div>
-          <button onClick={handleClearCache} className="p-[11px_17px] rounded-[10px] border border-white/[0.1] bg-white/[0.05] text-[#ddd] cursor-pointer hover:bg-white/[0.1] hover:text-white transition-colors">
-            {t('clearBtn')}
-          </button>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('exportData')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('exportDataDesc')}</p>
-          </div>
-          <button onClick={handleExportData} className="p-[11px_17px] rounded-[10px] border border-white/[0.1] bg-white/[0.05] text-[#ddd] cursor-pointer hover:bg-white/[0.1] hover:text-white transition-colors">
-            {t('exportBtn')}
-          </button>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('importData')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('importDataDesc')}</p>
-          </div>
-          <label className="p-[11px_17px] rounded-[10px] border border-white/[0.1] bg-white/[0.05] text-[#ddd] cursor-pointer hover:bg-white/[0.1] hover:text-white transition-colors text-center inline-block">
-            {t('importBtn')}
-            <input type="file" accept=".json" className="hidden" onChange={handleImportData} />
-          </label>
-        </div>
-      </section>
-
-      {/* Notificações */}
-      <section className="mb-[20px] p-[22px] bg-gradient-to-br from-white/[0.06] to-white/[0.015] border border-white/[0.08] rounded-[18px]">
-        <div className="flex items-center gap-[12px] mb-[18px]">
-          <div className="w-[40px] h-[40px] flex items-center justify-center rounded-[11px] bg-white/[0.06]">
-            <Bell size={20} />
-          </div>
-          <div>
-            <h2 className="text-[17px] font-bold">{t('notificationsSettings')}</h2>
-            <p className="text-[#666] text-[12px] mt-[4px]">{t('notificationsDesc')}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('notificationsAllow')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('notificationsAllowDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.notifications} onChange={(e) => updateConfig('notifications', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('saveNotify')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('saveNotifyDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.saveNotification} onChange={(e) => updateConfig('saveNotification', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-      </section>
-
-      {/* Experiência */}
-      <section className="mb-[20px] p-[22px] bg-gradient-to-br from-white/[0.06] to-white/[0.015] border border-white/[0.08] rounded-[18px]">
-        <div className="flex items-center gap-[12px] mb-[18px]">
-          <div className="w-[40px] h-[40px] flex items-center justify-center rounded-[11px] bg-white/[0.06]">
-            <Brain size={20} />
-          </div>
-          <div>
-            <h2 className="text-[17px] font-bold">{t('experience')}</h2>
-            <p className="text-[#666] text-[12px] mt-[4px]">{t('experienceDesc')}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('welcomeScreenSetting')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('welcomeScreenDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.welcomeScreen} onChange={(e) => updateConfig('welcomeScreen', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('tips')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('tipsDesc')}</p>
-          </div>
-          <label className="relative w-[48px] h-[26px] shrink-0 cursor-pointer">
-            <input type="checkbox" className="sr-only peer" checked={config.tips} onChange={(e) => updateConfig('tips', e.target.checked)} />
-            <div className="absolute inset-0 bg-[#292929] rounded-[30px] transition-colors peer-checked:bg-white before:absolute before:content-[''] before:w-[20px] before:h-[20px] before:left-[3px] before:top-[3px] before:bg-[#777] before:rounded-full before:transition-transform peer-checked:before:translate-x-[22px] peer-checked:before:bg-black"></div>
-          </label>
-        </div>
-      </section>
-
-      {/* Sobre */}
-      <section className="mb-[20px] p-[22px] bg-gradient-to-br from-white/[0.06] to-white/[0.015] border border-white/[0.08] rounded-[18px]">
-        <div className="flex items-center gap-[12px] mb-[18px]">
-          <div className="w-[40px] h-[40px] flex items-center justify-center rounded-[11px] bg-white/[0.06]">
-            <Info size={20} />
-          </div>
-          <div>
-            <h2 className="text-[17px] font-bold">{t('about')}</h2>
-            <p className="text-[#666] text-[12px] mt-[4px]">{t('aboutDesc')}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('version')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">Hello, User v1.0.0</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px] border-b border-white/[0.05]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('privacyPolicy')}</h3>
-          </div>
-          <button onClick={() => alert('Página de privacidade em breve.')} className="p-[11px_17px] rounded-[10px] border border-white/[0.1] bg-white/[0.05] text-[#ddd] cursor-pointer hover:bg-white/[0.1] hover:text-white transition-colors">
-            {t('openBtn')}
-          </button>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[20px] py-[15px]">
-          <div className="flex-1">
-            <h3 className="text-[14px] font-bold mb-[5px]">{t('sendFeedback')}</h3>
-            <p className="text-[#666] text-[12px] leading-[1.5]">{t('sendFeedbackDesc')}</p>
-          </div>
-          <button onClick={handleFeedback} className="p-[11px_17px] rounded-[10px] border border-white/[0.1] bg-white/[0.05] text-[#ddd] cursor-pointer hover:bg-white/[0.1] hover:text-white transition-colors">
-            {t('sendBtn')}
-          </button>
-        </div>
-      </section>
-
       <div className="py-[25px] pb-[10px] text-[#555] text-[12px]">
         Hello, User © 2026
+      </div>
+
+      <div className="text-white/[0.02] text-[10px] select-text cursor-default mt-[100px] text-center pb-[50px]">
+        {t('easterEgg')}
       </div>
     </div>
   );

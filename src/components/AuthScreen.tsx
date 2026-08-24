@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Language, LANGUAGES } from '../i18n';
+import { Github, User } from 'lucide-react';
 
 interface AuthScreenProps {
   onLogin: (user: any) => void;
@@ -21,6 +22,57 @@ export function AuthScreen({ onLogin, language, onLanguageChange, t }: AuthScree
   const [profilePreview, setProfilePreview] = useState('https://placehold.co/200x200/111/fff?text=User');
   
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      // Validate origin is from AI Studio preview or localhost
+      const origin = event.origin;
+      if (!origin.endsWith('.run.app') && !origin.includes('localhost')) {
+        return;
+      }
+      if (event.data?.type === 'OAUTH_AUTH_SUCCESS' && event.data.user) {
+        onLogin(event.data.user);
+      } else if (event.data?.type === 'OAUTH_AUTH_ERROR') {
+        setMessage('Erro ao fazer login com GitHub.');
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [onLogin]);
+
+  const handleGithubLogin = async () => {
+    try {
+      const redirectUri = `${window.location.origin}/auth/callback`;
+      const response = await fetch(`/api/auth/url?redirectUri=${encodeURIComponent(redirectUri)}`);
+      if (!response.ok) {
+        throw new Error('Failed to get auth URL');
+      }
+      const { url } = await response.json();
+
+      const authWindow = window.open(
+        url,
+        'oauth_popup',
+        'width=600,height=700'
+      );
+
+      if (!authWindow) {
+        alert('Por favor, permita popups para este site para conectar sua conta.');
+      }
+    } catch (error) {
+      console.error('OAuth error:', error);
+      setMessage('Erro de conexão com servidor OAuth.');
+    }
+  };
+
+  const handleGuestLogin = () => {
+    onLogin({
+      id: 'guest_' + Date.now(),
+      name: 'Visitante',
+      email: '',
+      photo: '',
+      isGuest: true
+    });
+  };
 
   const handleLogin = () => {
     if (!email || !password) {
@@ -46,6 +98,12 @@ export function AuthScreen({ onLogin, language, onLanguageChange, t }: AuthScree
       return;
     }
     const users = JSON.parse(localStorage.getItem('helloMockUsers') || '{}');
+    
+    if (users[regEmail]) {
+      setMessage(t('emailExists'));
+      return;
+    }
+
     const newUser = {
       name: regName,
       email: regEmail,
@@ -59,16 +117,6 @@ export function AuthScreen({ onLogin, language, onLanguageChange, t }: AuthScree
     setTimeout(() => {
       onLogin(newUser);
     }, 800);
-  };
-
-  const handleGuestLogin = () => {
-    const guestUser = {
-      name: "User",
-      email: "user@example.com",
-      password: "",
-      photo: "https://placehold.co/200x200/111/fff?text=U"
-    };
-    onLogin(guestUser);
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -156,20 +204,31 @@ export function AuthScreen({ onLogin, language, onLanguageChange, t }: AuthScree
 
             <button
               onClick={handleLogin}
-              className="w-full p-[14px] border-none rounded-[12px] bg-white text-black font-bold cursor-pointer transition-all duration-200 hover:-translate-y-[2px] hover:shadow-[0_10px_30px_rgba(255,255,255,0.12)]"
+              className="w-full p-[14px] border-none rounded-[12px] bg-white text-black font-bold cursor-pointer transition-all duration-200 hover:-translate-y-[2px] hover:shadow-[0_10px_30px_rgba(255,255,255,0.12)] mb-[15px]"
             >
               {t('loginBtn')}
             </button>
 
-            <div className="flex items-center gap-[10px] my-[18px] text-[#555] text-[12px] before:flex-1 before:h-[1px] before:bg-white/[0.07] after:flex-1 after:h-[1px] after:bg-white/[0.07]">
-              {t('or')}
+            <div className="flex items-center gap-[10px] mb-[15px]">
+              <div className="flex-1 h-[1px] bg-white/[0.1]"></div>
+              <span className="text-[#777] text-[12px]">ou conecte com</span>
+              <div className="flex-1 h-[1px] bg-white/[0.1]"></div>
             </div>
 
             <button
-              onClick={handleGuestLogin}
-              className="w-full mt-[12px] p-[13px] border border-white/[0.15] rounded-[12px] bg-[#111] text-white font-bold cursor-pointer transition-all duration-200 hover:bg-[#1c1c1c] hover:border-white/[0.3]"
+              onClick={handleGithubLogin}
+              className="w-full p-[14px] border border-white/[0.1] rounded-[12px] bg-[#24292e] text-white font-bold cursor-pointer transition-all duration-200 hover:-translate-y-[2px] hover:bg-[#2f363d] flex items-center justify-center gap-2 mb-[15px]"
             >
-              {t('guestLogin')}
+              <Github size={20} />
+              GitHub
+            </button>
+
+            <button
+              onClick={handleGuestLogin}
+              className="w-full p-[14px] border border-white/[0.1] rounded-[12px] bg-transparent text-white font-bold cursor-pointer transition-all duration-200 hover:-translate-y-[2px] hover:bg-white/[0.05] flex items-center justify-center gap-2"
+            >
+              <User size={20} />
+              Entrar como Visitante
             </button>
           </motion.div>
         ) : (
@@ -230,17 +289,6 @@ export function AuthScreen({ onLogin, language, onLanguageChange, t }: AuthScree
               className="w-full p-[14px] border-none rounded-[12px] bg-white text-black font-bold cursor-pointer transition-all duration-200 hover:-translate-y-[2px] hover:shadow-[0_10px_30px_rgba(255,255,255,0.12)]"
             >
               {t('registerBtn')}
-            </button>
-
-            <div className="flex items-center gap-[10px] my-[18px] text-[#555] text-[12px] before:flex-1 before:h-[1px] before:bg-white/[0.07] after:flex-1 after:h-[1px] after:bg-white/[0.07]">
-              {t('or')}
-            </div>
-
-            <button
-              onClick={handleGuestLogin}
-              className="w-full mt-[12px] p-[13px] border border-white/[0.15] rounded-[12px] bg-[#111] text-white font-bold cursor-pointer transition-all duration-200 hover:bg-[#1c1c1c] hover:border-white/[0.3]"
-            >
-              {t('guestLogin')}
             </button>
           </motion.div>
         )}
