@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, Camera } from 'lucide-react';
 import { Language } from '../i18n';
+import { cryptoStorage } from '../utils/cryptoStorage';
 
 interface SettingsScreenProps {
   language: Language;
@@ -217,16 +218,45 @@ export function SettingsScreen({ language, onLanguageChange, onLogout, currentUs
       mostrarAviso("A senha precisa ter pelo menos 6 caracteres.");
       return;
     }
+    
+    if (currentUser?.email) {
+      const users = cryptoStorage.getItem('helloMockUsers', {});
+      if (users[currentUser.email]) {
+        users[currentUser.email].password = senha;
+        cryptoStorage.setItem('helloMockUsers', users);
+        onUpdateUser({ ...currentUser, password: senha });
+        mostrarAviso("Senha alterada com sucesso ✓");
+        return;
+      }
+    }
     mostrarAviso("A alteração de senha precisa ser conectada ao sistema de conta.");
   };
 
   const handleDeleteAccount = () => {
     if (confirm("ATENÇÃO!\n\nDeseja realmente excluir sua conta?")) {
-      if (confirm("Esta ação pode ser permanente.\n\nContinuar?")) {
+      if (confirm("Esta ação é permanente e excluirá todos os seus arquivos. Continuar?")) {
+        // Clear UI config
         Object.keys(config).forEach(id => {
           localStorage.removeItem(`helloUser_${id}`);
         });
-        mostrarAviso("Dados locais removidos.");
+        
+        if (currentUser?.id) {
+          // Clear user's encrypted files and notes
+          cryptoStorage.removeItem(`helloUserFiles_${currentUser.id}`);
+          cryptoStorage.removeItem(`helloUserNotes_${currentUser.id}`);
+          
+          // Remove from mock DB
+          if (currentUser.email) {
+            const users = cryptoStorage.getItem('helloMockUsers', {});
+            delete users[currentUser.email];
+            cryptoStorage.setItem('helloMockUsers', users);
+          }
+        }
+        
+        mostrarAviso("Conta excluída com sucesso.");
+        setTimeout(() => {
+          onLogout();
+        }, 1000);
       }
     }
   };

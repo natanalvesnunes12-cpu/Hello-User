@@ -17,6 +17,8 @@ import { Language, useTranslation } from './i18n';
 import { motion, AnimatePresence } from 'motion/react';
 import { FolderOpen } from 'lucide-react';
 
+import { cryptoStorage } from './utils/cryptoStorage';
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [currentView, setCurrentView] = useState<ViewState>('inicio');
@@ -36,17 +38,13 @@ export default function App() {
 
   const [quickTitle, setQuickTitle] = useState('');
   const [quickContent, setQuickContent] = useState('');
+  const [milestoneMsg, setMilestoneMsg] = useState<string | null>(null);
 
-  // Load initial data
+  // Load user on mount
   useEffect(() => {
-    const savedUser = localStorage.getItem('helloUserAuth');
-    if (savedUser) setCurrentUser(JSON.parse(savedUser));
+    const savedUser = cryptoStorage.getItem('helloUserAuth');
+    if (savedUser) setCurrentUser(savedUser);
     
-    const savedFiles = localStorage.getItem('helloUserFiles');
-    const savedNotes = localStorage.getItem('helloUserNotes');
-    if (savedFiles) setFiles(JSON.parse(savedFiles));
-    if (savedNotes) setNotes(JSON.parse(savedNotes));
-
     // Apply global settings
     const theme = localStorage.getItem('helloUser_theme');
     if (theme) {
@@ -58,6 +56,7 @@ export default function App() {
         document.body.classList.add(escuro ? "tema-escuro" : "tema-claro");
       }
     }
+
     const animations = localStorage.getItem('helloUser_animations');
     if (animations === 'false') document.body.classList.add("sem-animacoes");
     else document.body.classList.remove("sem-animacoes");
@@ -72,48 +71,97 @@ export default function App() {
     }
   }, []);
 
+  // Load files when user changes
+  useEffect(() => {
+    if (currentUser?.id) {
+      // Migrate old plaintext if exists
+      const oldFiles = localStorage.getItem('helloUserFiles');
+      const oldNotes = localStorage.getItem('helloUserNotes');
+      
+      let userFiles = cryptoStorage.getItem(`helloUserFiles_${currentUser.id}`);
+      let userNotes = cryptoStorage.getItem(`helloUserNotes_${currentUser.id}`);
+      
+      if (!userFiles && oldFiles) {
+        userFiles = JSON.parse(oldFiles);
+        cryptoStorage.setItem(`helloUserFiles_${currentUser.id}`, userFiles);
+        localStorage.removeItem('helloUserFiles');
+      }
+      if (!userNotes && oldNotes) {
+        userNotes = JSON.parse(oldNotes);
+        cryptoStorage.setItem(`helloUserNotes_${currentUser.id}`, userNotes);
+        localStorage.removeItem('helloUserNotes');
+      }
+      
+      setFiles(userFiles || []);
+      setNotes(userNotes || []);
+    } else {
+      setFiles([]);
+      setNotes([]);
+    }
+  }, [currentUser?.id]);
+
   // Save wrappers
   const handleLogin = (user: any) => {
     setCurrentUser(user);
-    localStorage.setItem('helloUserAuth', JSON.stringify(user));
+    cryptoStorage.setItem('helloUserAuth', user);
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
-    localStorage.removeItem('helloUserAuth');
+    cryptoStorage.removeItem('helloUserAuth');
     setCurrentView('inicio');
   };
 
   const handleUpdateUser = (updatedUser: any) => {
     setCurrentUser(updatedUser);
-    localStorage.setItem('helloUserAuth', JSON.stringify(updatedUser));
+    cryptoStorage.setItem('helloUserAuth', updatedUser);
     
     // update in mock users if not github
     if (updatedUser.email) {
-      const users = JSON.parse(localStorage.getItem('helloMockUsers') || '{}');
+      const users = cryptoStorage.getItem('helloMockUsers', {});
       if (users[updatedUser.email]) {
         users[updatedUser.email] = updatedUser;
-        localStorage.setItem('helloMockUsers', JSON.stringify(users));
+        cryptoStorage.setItem('helloMockUsers', users);
       }
     }
   };
 
   const saveFiles = (newFiles: AppFile[]) => {
     setFiles(newFiles);
-    localStorage.setItem('helloUserFiles', JSON.stringify(newFiles));
+    if (currentUser?.id) {
+      cryptoStorage.setItem(`helloUserFiles_${currentUser.id}`, newFiles);
+    }
   };
   
   const saveNotes = (newNotes: AppNote[]) => {
     setNotes(newNotes);
-    localStorage.setItem('helloUserNotes', JSON.stringify(newNotes));
+    if (currentUser?.id) {
+      cryptoStorage.setItem(`helloUserNotes_${currentUser.id}`, newNotes);
+    }
+  };
+
+  const checkMilestone = (count: number, type: 'arquivos' | 'notas') => {
+    const milestones = [10, 50, 100, 150, 300, 500, 800];
+    if (milestones.includes(count)) {
+      setMilestoneMsg(`Você chegou a ${count} ${type}! 🎉`);
+      setTimeout(() => setMilestoneMsg(null), 5000);
+    }
   };
 
   const handleAddFile = (file: AppFile) => {
-    saveFiles([...files, file]);
+    const newFiles = [...files, file];
+    saveFiles(newFiles);
+    
+    const activeCount = newFiles.filter(f => !f.trash).length;
+    checkMilestone(activeCount, 'arquivos');
   };
 
   const handleAddNote = (note: AppNote) => {
-    saveNotes([...notes, note]);
+    const newNotes = [...notes, note];
+    saveNotes(newNotes);
+    
+    const activeCount = newNotes.filter(n => !n.trash).length;
+    checkMilestone(activeCount, 'notas');
   };
 
   const handleQuickSave = () => {
@@ -452,6 +500,20 @@ export default function App() {
           </>
         )}
       </main>
+
+      <AnimatePresence>
+        {milestoneMsg && (
+          <motion.div
+            initial={{ opacity: 0, y: 50, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 50, scale: 0.9 }}
+            className="fixed bottom-[40px] left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#7c3aed] to-[#4f46e5] text-white px-[24px] py-[16px] rounded-[16px] font-bold shadow-[0_10px_40px_rgba(124,58,237,0.5)] z-[9999] flex items-center gap-[12px] whitespace-nowrap text-[16px]"
+          >
+            <span className="text-[24px]">🏆</span>
+            {milestoneMsg}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <UploadModal 
         isOpen={isUploadModalOpen} 

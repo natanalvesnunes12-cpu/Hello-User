@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Language, LANGUAGES } from '../i18n';
 import { Github, User } from 'lucide-react';
+import { cryptoStorage } from '../utils/cryptoStorage';
 
 interface AuthScreenProps {
   onLogin: (user: any) => void;
@@ -79,7 +80,7 @@ export function AuthScreen({ onLogin, language, onLanguageChange, t }: AuthScree
       setMessage(t('fillAll'));
       return;
     }
-    const users = JSON.parse(localStorage.getItem('helloMockUsers') || '{}');
+    const users = cryptoStorage.getItem('helloMockUsers', {});
     if (users[email] && users[email].password === password) {
       setMessage('');
       onLogin(users[email]);
@@ -97,7 +98,7 @@ export function AuthScreen({ onLogin, language, onLanguageChange, t }: AuthScree
       setMessage(t('passLength'));
       return;
     }
-    const users = JSON.parse(localStorage.getItem('helloMockUsers') || '{}');
+    const users = cryptoStorage.getItem('helloMockUsers', {});
     
     if (users[regEmail]) {
       setMessage(t('emailExists'));
@@ -105,13 +106,14 @@ export function AuthScreen({ onLogin, language, onLanguageChange, t }: AuthScree
     }
 
     const newUser = {
+      id: 'user_' + Date.now(),
       name: regName,
       email: regEmail,
       password: regPassword,
       photo: profilePreview
     };
     users[regEmail] = newUser;
-    localStorage.setItem('helloMockUsers', JSON.stringify(users));
+    cryptoStorage.setItem('helloMockUsers', users);
     setMessage(t('accountCreated'));
     
     setTimeout(() => {
