@@ -1,288 +1,545 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
-import { FileCard } from './components/FileCard';
+import { ToastContainer } from './components/Toast';
 import { UploadModal, NoteModal } from './components/Modals';
 import { ViewerModal } from './components/ViewerModal';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { AuthScreen } from './components/AuthScreen';
 import { PresentationScreen } from './components/PresentationScreen';
 import { SettingsScreen } from './components/SettingsScreen';
+
+// Views
+import { DashboardView } from './components/DashboardView';
+import { CodesView } from './components/CodesView';
+import { FilesView } from './components/FilesView';
+import { NotesView } from './components/NotesView';
+import { ProjectsView } from './components/ProjectsView';
+import { GamesView } from './components/GamesView';
+import { GalleryView } from './components/GalleryView';
+import { LinksView } from './components/LinksView';
+import { ToolsLabView } from './components/ToolsLabView';
+import { StudiesView } from './components/StudiesView';
+import { IdeasView } from './components/IdeasView';
+import { FavoritesView } from './components/FavoritesView';
+import { ProfileView } from './components/ProfileView';
+
+// Background ambient graphics
 import DiceWaveField from './components/DiceWaveField';
 import DottedBackground from './components/DottedBackground';
 import InfiniteStairs from './components/InfiniteStairs';
 import PixelReveal from './components/PixelReveal';
 import AsciiFire from './components/AsciiFire';
-import { AppFile, AppNote, ViewState } from './types';
+
+// Data and types
+import { 
+  AppFile, 
+  AppNote, 
+  AppCode, 
+  AppProject, 
+  AppGame, 
+  AppGalleryItem, 
+  AppLink, 
+  AppStudy, 
+  AppIdea, 
+  AppUser, 
+  ViewState, 
+  ToastNotification 
+} from './types';
 import { Language, useTranslation } from './i18n';
 import { motion, AnimatePresence } from 'motion/react';
-import { FolderOpen } from 'lucide-react';
-
 import { cryptoStorage } from './utils/cryptoStorage';
+import { 
+  defaultCodes, 
+  defaultProjects, 
+  defaultGames, 
+  defaultGallery, 
+  defaultLinks, 
+  defaultStudies, 
+  defaultIdeas, 
+  defaultNotes 
+} from './utils/initialData';
+import { Trash2, RotateCcw, AlertTriangle } from 'lucide-react';
+import { FileCard } from './components/FileCard';
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<AppUser | any>(null);
   const [currentView, setCurrentView] = useState<ViewState>('inicio');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
+  const [theme, setTheme] = useState<string>('dark');
+  const [toasts, setToasts] = useState<ToastNotification[]>([]);
+
   const [language, setLanguage] = useState<Language>(() => {
     return (localStorage.getItem('helloUserLanguage') as Language) || 'pt-BR';
   });
-
   const t = useTranslation(language);
-  
+
+  // Core Data States
   const [files, setFiles] = useState<AppFile[]>([]);
   const [notes, setNotes] = useState<AppNote[]>([]);
-  
+  const [codes, setCodes] = useState<AppCode[]>([]);
+  const [projects, setProjects] = useState<AppProject[]>([]);
+  const [games, setGames] = useState<AppGame[]>([]);
+  const [gallery, setGallery] = useState<AppGalleryItem[]>([]);
+  const [links, setLinks] = useState<AppLink[]>([]);
+  const [studies, setStudies] = useState<AppStudy[]>([]);
+  const [ideas, setIdeas] = useState<AppIdea[]>([]);
+
+  // Modals
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
   const [viewingItem, setViewingItem] = useState<AppFile | AppNote | null>(null);
 
-  const [quickTitle, setQuickTitle] = useState('');
-  const [quickContent, setQuickContent] = useState('');
-  const [milestoneMsg, setMilestoneMsg] = useState<string | null>(null);
+  // Toast Helper
+  const showToast = useCallback((message: string, type: 'success' | 'warning' | 'error' | 'info' = 'success') => {
+    const id = 'toast_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+    setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 3800);
+  }, []);
 
-  // Load user on mount
+  const dismissToast = (id: string) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  };
+
+  // Milestone check for 10, 50, 100, 150, 300, 500, 800 items
+  const checkMilestone = (count: number, type: 'arquivos' | 'notas') => {
+    const milestones = [10, 50, 100, 150, 300, 500, 800];
+    if (milestones.includes(count)) {
+      showToast(`Você chegou a mais de ${count} ${type}! 🎉`, 'info');
+    }
+  };
+
+  // Keyboard shortcut Ctrl+K / Cmd+K for global search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsGlobalSearchOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Initial user & theme load
   useEffect(() => {
     const savedUser = cryptoStorage.getItem('helloUserAuth');
     if (savedUser) setCurrentUser(savedUser);
-    
-    // Apply global settings
-    const theme = localStorage.getItem('helloUser_theme');
-    if (theme) {
-      document.body.classList.remove("tema-claro", "tema-escuro");
-      if (theme === "light") document.body.classList.add("tema-claro");
-      if (theme === "dark") document.body.classList.add("tema-escuro");
-      if (theme === "auto") {
-        const escuro = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.body.classList.add(escuro ? "tema-escuro" : "tema-claro");
-      }
-    }
 
-    const animations = localStorage.getItem('helloUser_animations');
-    if (animations === 'false') document.body.classList.add("sem-animacoes");
-    else document.body.classList.remove("sem-animacoes");
+    const savedTheme = localStorage.getItem('helloUser_theme') || 'dark';
+    setTheme(savedTheme);
+    if (savedTheme === 'light') document.body.classList.add('tema-claro');
+    else document.body.classList.add('tema-escuro');
 
-    const glass = localStorage.getItem('helloUser_glass');
-    if (glass === 'false') document.body.classList.add("sem-vidro");
-    else document.body.classList.remove("sem-vidro");
-    
-    const lang = localStorage.getItem('helloUser_language');
-    if (lang) {
-      setLanguage(lang as Language);
-    }
+    const savedLang = localStorage.getItem('helloUser_language') as Language;
+    if (savedLang) setLanguage(savedLang);
   }, []);
 
-  // Load files when user changes
+  // Load user data on auth change
   useEffect(() => {
     if (currentUser?.id) {
-      // Migrate old plaintext if exists
-      const oldFiles = localStorage.getItem('helloUserFiles');
-      const oldNotes = localStorage.getItem('helloUserNotes');
-      
-      let userFiles = cryptoStorage.getItem(`helloUserFiles_${currentUser.id}`);
-      let userNotes = cryptoStorage.getItem(`helloUserNotes_${currentUser.id}`);
-      
-      if (!userFiles && oldFiles) {
-        userFiles = JSON.parse(oldFiles);
-        cryptoStorage.setItem(`helloUserFiles_${currentUser.id}`, userFiles);
-        localStorage.removeItem('helloUserFiles');
-      }
-      if (!userNotes && oldNotes) {
-        userNotes = JSON.parse(oldNotes);
-        cryptoStorage.setItem(`helloUserNotes_${currentUser.id}`, userNotes);
-        localStorage.removeItem('helloUserNotes');
-      }
-      
-      setFiles(userFiles || []);
-      setNotes(userNotes || []);
+      const uId = currentUser.id;
+      const uFiles = cryptoStorage.getItem(`hub_files_${uId}`, []);
+      const uNotes = cryptoStorage.getItem(`hub_notes_${uId}`, defaultNotes);
+      const uCodes = cryptoStorage.getItem(`hub_codes_${uId}`, defaultCodes);
+      const uProjects = cryptoStorage.getItem(`hub_projects_${uId}`, defaultProjects);
+      const uGames = cryptoStorage.getItem(`hub_games_${uId}`, defaultGames);
+      const uGallery = cryptoStorage.getItem(`hub_gallery_${uId}`, defaultGallery);
+      const uLinks = cryptoStorage.getItem(`hub_links_${uId}`, defaultLinks);
+      const uStudies = cryptoStorage.getItem(`hub_studies_${uId}`, defaultStudies);
+      const uIdeas = cryptoStorage.getItem(`hub_ideas_${uId}`, defaultIdeas);
+
+      setFiles(uFiles);
+      setNotes(uNotes);
+      setCodes(uCodes);
+      setProjects(uProjects);
+      setGames(uGames);
+      setGallery(uGallery);
+      setLinks(uLinks);
+      setStudies(uStudies);
+      setIdeas(uIdeas);
     } else {
       setFiles([]);
       setNotes([]);
+      setCodes([]);
+      setProjects([]);
+      setGames([]);
+      setGallery([]);
+      setLinks([]);
+      setStudies([]);
+      setIdeas([]);
     }
   }, [currentUser?.id]);
 
-  // Save wrappers
+  // Persistence helpers with encryption
+  const saveFiles = (data: AppFile[]) => {
+    setFiles(data);
+    if (currentUser?.id) cryptoStorage.setItem(`hub_files_${currentUser.id}`, data);
+  };
+
+  const saveNotes = (data: AppNote[]) => {
+    setNotes(data);
+    if (currentUser?.id) cryptoStorage.setItem(`hub_notes_${currentUser.id}`, data);
+  };
+
+  const saveCodes = (data: AppCode[]) => {
+    setCodes(data);
+    if (currentUser?.id) cryptoStorage.setItem(`hub_codes_${currentUser.id}`, data);
+  };
+
+  const saveProjects = (data: AppProject[]) => {
+    setProjects(data);
+    if (currentUser?.id) cryptoStorage.setItem(`hub_projects_${currentUser.id}`, data);
+  };
+
+  const saveGames = (data: AppGame[]) => {
+    setGames(data);
+    if (currentUser?.id) cryptoStorage.setItem(`hub_games_${currentUser.id}`, data);
+  };
+
+  const saveGallery = (data: AppGalleryItem[]) => {
+    setGallery(data);
+    if (currentUser?.id) cryptoStorage.setItem(`hub_gallery_${currentUser.id}`, data);
+  };
+
+  const saveLinks = (data: AppLink[]) => {
+    setLinks(data);
+    if (currentUser?.id) cryptoStorage.setItem(`hub_links_${currentUser.id}`, data);
+  };
+
+  const saveStudies = (data: AppStudy[]) => {
+    setStudies(data);
+    if (currentUser?.id) cryptoStorage.setItem(`hub_studies_${currentUser.id}`, data);
+  };
+
+  const saveIdeas = (data: AppIdea[]) => {
+    setIdeas(data);
+    if (currentUser?.id) cryptoStorage.setItem(`hub_ideas_${currentUser.id}`, data);
+  };
+
+  // User Auth Handlers
   const handleLogin = (user: any) => {
     setCurrentUser(user);
     cryptoStorage.setItem('helloUserAuth', user);
+    showToast(`Bem-vindo, ${user.name}!`, 'success');
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
     cryptoStorage.removeItem('helloUserAuth');
     setCurrentView('inicio');
+    showToast('Sessão encerrada com sucesso.', 'info');
   };
 
   const handleUpdateUser = (updatedUser: any) => {
     setCurrentUser(updatedUser);
     cryptoStorage.setItem('helloUserAuth', updatedUser);
-    
-    // update in mock users if not github
     if (updatedUser.email) {
       const users = cryptoStorage.getItem('helloMockUsers', {});
-      if (users[updatedUser.email]) {
-        users[updatedUser.email] = updatedUser;
-        cryptoStorage.setItem('helloMockUsers', users);
-      }
+      users[updatedUser.email] = updatedUser;
+      cryptoStorage.setItem('helloMockUsers', users);
     }
   };
 
-  const saveFiles = (newFiles: AppFile[]) => {
-    setFiles(newFiles);
-    if (currentUser?.id) {
-      cryptoStorage.setItem(`helloUserFiles_${currentUser.id}`, newFiles);
-    }
-  };
-  
-  const saveNotes = (newNotes: AppNote[]) => {
-    setNotes(newNotes);
-    if (currentUser?.id) {
-      cryptoStorage.setItem(`helloUserNotes_${currentUser.id}`, newNotes);
-    }
+  const handleToggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    localStorage.setItem('helloUser_theme', nextTheme);
+    document.body.classList.remove('tema-claro', 'tema-escuro');
+    if (nextTheme === 'light') document.body.classList.add('tema-claro');
+    else document.body.classList.add('tema-escuro');
   };
 
-  const checkMilestone = (count: number, type: 'arquivos' | 'notas') => {
-    const milestones = [10, 50, 100, 150, 300, 500, 800];
-    if (milestones.includes(count)) {
-      setMilestoneMsg(`Você chegou a ${count} ${type}! 🎉`);
-      setTimeout(() => setMilestoneMsg(null), 5000);
-    }
+  const handleLanguageChange = (newLang: Language) => {
+    setLanguage(newLang);
+    localStorage.setItem('helloUserLanguage', newLang);
+    localStorage.setItem('helloUser_language', newLang);
+    showToast(`Idioma alterado para ${newLang}`, 'info');
   };
 
+  // Handlers for File & Note additions
   const handleAddFile = (file: AppFile) => {
-    const newFiles = [...files, file];
-    saveFiles(newFiles);
-    
-    const activeCount = newFiles.filter(f => !f.trash).length;
+    const updated = [file, ...files];
+    saveFiles(updated);
+    showToast(t('fileUploaded'), 'success');
+    const activeCount = updated.filter(f => !f.trash).length;
     checkMilestone(activeCount, 'arquivos');
   };
 
   const handleAddNote = (note: AppNote) => {
-    const newNotes = [...notes, note];
-    saveNotes(newNotes);
-    
-    const activeCount = newNotes.filter(n => !n.trash).length;
+    const updated = [note, ...notes];
+    saveNotes(updated);
+    showToast(t('noteSaved'), 'success');
+    const activeCount = updated.filter(n => !n.trash).length;
     checkMilestone(activeCount, 'notas');
   };
 
-  const handleQuickSave = () => {
-    if (!quickTitle.trim() || !quickContent.trim()) {
-      alert(t('fillAll'));
-      return;
-    }
-    const newNote: AppNote = {
-      id: Date.now(),
-      title: quickTitle,
-      content: quickContent,
-      favorite: false,
-      trash: false,
-      date: new Date().toLocaleDateString('pt-BR')
-    };
-    saveNotes([...notes, newNote]);
-    setQuickTitle('');
-    setQuickContent('');
-  };
-
-  const handleLanguageChange = (lang: Language) => {
-    setLanguage(lang);
-    localStorage.setItem('helloUserLanguage', lang);
-  };
-
-  const handleClearData = () => {
-    if (window.confirm(t('clearConfirm'))) {
-      localStorage.removeItem("helloUserFiles");
-      localStorage.removeItem("helloUserNotes");
-      setFiles([]);
-      setNotes([]);
-      setCurrentView('inicio');
-    }
-  };
-
+  // Trash & favorite actions for Files/Notes
   const handleToggleFavoriteFile = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     saveFiles(files.map(f => f.id === id ? { ...f, favorite: !f.favorite } : f));
   };
 
-  const handleToggleFavoriteNote = (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
+  const handleToggleFavoriteNote = (id: number) => {
     saveNotes(notes.map(n => n.id === id ? { ...n, favorite: !n.favorite } : n));
+  };
+
+  const handleMoveFileToTrash = (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    saveFiles(files.map(f => f.id === id ? { ...f, trash: true, favorite: false } : f));
+    showToast('Arquivo movido para a lixeira.', 'info');
+  };
+
+  const handleMoveNoteToTrash = (id: number) => {
+    saveNotes(notes.map(n => n.id === id ? { ...n, trash: true, favorite: false } : n));
+    showToast('Nota movida para a lixeira.', 'info');
   };
 
   const handleRestoreFile = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     saveFiles(files.map(f => f.id === id ? { ...f, trash: false } : f));
+    showToast('Arquivo restaurado.', 'success');
   };
 
   const handleRestoreNote = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     saveNotes(notes.map(n => n.id === id ? { ...n, trash: false } : n));
-  };
-
-  const handleMoveToTrashFile = (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
-    saveFiles(files.map(f => f.id === id ? { ...f, trash: true, favorite: false } : f));
-  };
-  
-  const handleMoveToTrashNote = (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
-    saveNotes(notes.map(n => n.id === id ? { ...n, trash: true, favorite: false } : n));
+    showToast('Nota restaurada.', 'success');
   };
 
   const handlePermanentDeleteFile = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     saveFiles(files.filter(f => f.id !== id));
+    showToast('Arquivo excluído permanentemente.', 'error');
   };
 
   const handlePermanentDeleteNote = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     saveNotes(notes.filter(n => n.id !== id));
+    showToast('Nota excluída permanentemente.', 'error');
   };
 
-  const activeFiles = files.filter(f => !f.trash);
-  const activeNotes = notes.filter(n => !n.trash);
-  
-  const allActiveItems = useMemo(() => {
-    const list = [...activeFiles, ...activeNotes].sort((a, b) => b.id - a.id);
-    if (!searchQuery) return list;
-    const lowerQuery = searchQuery.toLowerCase();
-    return list.filter(item => {
-      const name = 'title' in item ? item.title : (item as AppFile).name;
-      return name.toLowerCase().includes(lowerQuery);
-    });
-  }, [activeFiles, activeNotes, searchQuery]);
-
-  const favorites = allActiveItems.filter(item => item.favorite);
-  
-  const trashItems = useMemo(() => {
-    return [...files.filter(f => f.trash), ...notes.filter(n => n.trash)].sort((a, b) => b.id - a.id);
-  }, [files, notes]);
-
-  const stats = {
-    files: activeFiles.length,
-    notes: activeNotes.length,
-    favorites: favorites.length,
-    protected: activeFiles.filter(f => f.password).length + activeNotes.filter(n => n.password).length
+  const handleEmptyTrash = () => {
+    if (confirm('Deseja realmente esvaziar a lixeira? Todos os itens serão apagados definitivamente.')) {
+      saveFiles(files.filter(f => !f.trash));
+      saveNotes(notes.filter(n => !n.trash));
+      showToast('Lixeira esvaziada com sucesso.', 'info');
+    }
   };
 
-  const renderEmptyState = (icon: string, message: string, subMessage?: string) => (
-    <div className="col-span-full min-h-[220px] flex flex-col justify-center items-center text-center text-[#666] bg-black/40 backdrop-blur-[12px] border border-dashed border-white/[0.1] rounded-[18px] p-6">
-      <div className="text-4xl mb-4">{icon}</div>
-      <p>{message}</p>
-      {subMessage && <p className="mt-2 text-sm">{subMessage}</p>}
-    </div>
-  );
+  // Handlers for Codes
+  const handleSaveCode = (code: AppCode) => {
+    const existingIndex = codes.findIndex(c => c.id === code.id);
+    if (existingIndex >= 0) {
+      const updated = [...codes];
+      updated[existingIndex] = code;
+      saveCodes(updated);
+    } else {
+      saveCodes([code, ...codes]);
+    }
+  };
+
+  const handleDeleteCode = (id: string) => {
+    saveCodes(codes.filter(c => c.id !== id));
+    showToast('Código excluído.', 'info');
+  };
+
+  const handleToggleCodeFavorite = (id: string) => {
+    saveCodes(codes.map(c => c.id === id ? { ...c, favorite: !c.favorite } : c));
+  };
+
+  const handleDuplicateCode = (code: AppCode) => {
+    const dup: AppCode = {
+      ...code,
+      id: 'code_' + Date.now(),
+      name: 'Cópia de ' + code.name,
+      favorite: false,
+      date: new Date().toISOString().split('T')[0]
+    };
+    saveCodes([dup, ...codes]);
+    showToast('Código duplicado com sucesso!', 'success');
+  };
+
+  const handleToggleFavoriteFileDirect = (id: number) => {
+    saveFiles(files.map(f => f.id === id ? { ...f, favorite: !f.favorite } : f));
+  };
+
+  // Handlers for Projects
+  const handleSaveProject = (project: AppProject) => {
+    const existingIndex = projects.findIndex(p => p.id === project.id);
+    if (existingIndex >= 0) {
+      const updated = [...projects];
+      updated[existingIndex] = project;
+      saveProjects(updated);
+    } else {
+      saveProjects([project, ...projects]);
+    }
+  };
+
+  const handleDeleteProject = (id: string) => {
+    saveProjects(projects.filter(p => p.id !== id));
+    showToast('Projeto excluído.', 'info');
+  };
+
+  const handleToggleProjectFavorite = (id: string) => {
+    saveProjects(projects.map(p => p.id === id ? { ...p, favorite: !p.favorite } : p));
+  };
+
+  // Handlers for Games
+  const handleSaveGame = (game: AppGame) => {
+    const existingIndex = games.findIndex(g => g.id === game.id);
+    if (existingIndex >= 0) {
+      const updated = [...games];
+      updated[existingIndex] = game;
+      saveGames(updated);
+    } else {
+      saveGames([game, ...games]);
+    }
+  };
+
+  const handleDeleteGame = (id: string) => {
+    saveGames(games.filter(g => g.id !== id));
+    showToast('Jogo excluído.', 'info');
+  };
+
+  const handleToggleGameFavorite = (id: string) => {
+    saveGames(games.map(g => g.id === id ? { ...g, favorite: !g.favorite } : g));
+  };
+
+  // Handlers for Gallery
+  const handleSaveGalleryItem = (item: AppGalleryItem) => {
+    saveGallery([item, ...gallery]);
+  };
+
+  const handleDeleteGalleryItem = (id: string) => {
+    saveGallery(gallery.filter(g => g.id !== id));
+    showToast('Imagem removida.', 'info');
+  };
+
+  const handleToggleGalleryFavorite = (id: string) => {
+    saveGallery(gallery.map(g => g.id === id ? { ...g, favorite: !g.favorite } : g));
+  };
+
+  // Handlers for Links
+  const handleSaveLink = (link: AppLink) => {
+    const existingIndex = links.findIndex(l => l.id === link.id);
+    if (existingIndex >= 0) {
+      const updated = [...links];
+      updated[existingIndex] = link;
+      saveLinks(updated);
+    } else {
+      saveLinks([link, ...links]);
+    }
+  };
+
+  const handleDeleteLink = (id: string) => {
+    saveLinks(links.filter(l => l.id !== id));
+    showToast('Link removido.', 'info');
+  };
+
+  const handleToggleLinkFavorite = (id: string) => {
+    saveLinks(links.map(l => l.id === id ? { ...l, favorite: !l.favorite } : l));
+  };
+
+  // Handlers for Studies
+  const handleSaveStudy = (study: AppStudy) => {
+    const existingIndex = studies.findIndex(s => s.id === study.id);
+    if (existingIndex >= 0) {
+      const updated = [...studies];
+      updated[existingIndex] = study;
+      saveStudies(updated);
+    } else {
+      saveStudies([study, ...studies]);
+    }
+  };
+
+  const handleDeleteStudy = (id: string) => {
+    saveStudies(studies.filter(s => s.id !== id));
+    showToast('Item de estudo excluído.', 'info');
+  };
+
+  const handleToggleStudyFavorite = (id: string) => {
+    saveStudies(studies.map(s => s.id === id ? { ...s, favorite: !s.favorite } : s));
+  };
+
+  // Handlers for Ideas
+  const handleSaveIdea = (idea: AppIdea) => {
+    const existingIndex = ideas.findIndex(i => i.id === idea.id);
+    if (existingIndex >= 0) {
+      const updated = [...ideas];
+      updated[existingIndex] = idea;
+      saveIdeas(updated);
+    } else {
+      saveIdeas([idea, ...ideas]);
+    }
+  };
+
+  const handleDeleteIdea = (id: string) => {
+    saveIdeas(ideas.filter(i => i.id !== id));
+    showToast('Ideia removida.', 'info');
+  };
+
+  const handleToggleIdeaFavorite = (id: string) => {
+    saveIdeas(ideas.map(i => i.id === id ? { ...i, favorite: !i.favorite } : i));
+  };
+
+  // Derived counts for sidebar and badges
+  const counts = useMemo(() => {
+    const activeFiles = files.filter(f => !f.trash);
+    const activeNotes = notes.filter(n => !n.trash);
+    const favCount = 
+      codes.filter(c => c.favorite).length +
+      activeFiles.filter(f => f.favorite).length +
+      activeNotes.filter(n => n.favorite).length +
+      projects.filter(p => p.favorite).length +
+      games.filter(g => g.favorite).length +
+      gallery.filter(g => g.favorite).length +
+      links.filter(l => l.favorite).length +
+      studies.filter(s => s.favorite).length +
+      ideas.filter(i => i.favorite).length;
+
+    const trashCount = files.filter(f => f.trash).length + notes.filter(n => n.trash).length;
+
+    return {
+      codes: codes.length,
+      files: activeFiles.length,
+      notes: activeNotes.length,
+      projects: projects.length,
+      games: games.length,
+      gallery: gallery.length,
+      links: links.length,
+      studies: studies.length,
+      ideas: ideas.length,
+      favorites: favCount,
+      trash: trashCount
+    };
+  }, [codes, files, notes, projects, games, gallery, links, studies, ideas]);
 
   const [showPresentation, setShowPresentation] = useState(!localStorage.getItem('helloHasSeenPresentation'));
 
+  // Auth gate
   if (!currentUser) {
     return (
       <AnimatePresence mode="wait">
         {showPresentation ? (
-          <PresentationScreen key="presentation" onStart={() => {
-            setShowPresentation(false);
-            localStorage.setItem('helloHasSeenPresentation', 'true');
-          }} />
+          <PresentationScreen 
+            key="presentation" 
+            onStart={() => {
+              setShowPresentation(false);
+              localStorage.setItem('helloHasSeenPresentation', 'true');
+            }} 
+          />
         ) : (
-          <motion.div key="auth" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} className="w-full h-full">
+          <motion.div 
+            key="auth" 
+            initial={{ opacity: 0 }} 
+            animate={{ opacity: 1 }} 
+            transition={{ duration: 0.4 }} 
+            className="w-full h-full min-h-screen"
+          >
             <AuthScreen 
               onLogin={handleLogin}
               language={language}
@@ -295,240 +552,336 @@ export default function App() {
     );
   }
 
+  const trashItems = [...files.filter(f => f.trash), ...notes.filter(n => n.trash)].sort((a, b) => Number(b.id) - Number(a.id));
+
   return (
-    <div className="flex min-h-screen">
-      <Sidebar 
-        currentView={currentView}
-        onChangeView={setCurrentView}
-        onOpenNoteModal={() => setIsNoteModalOpen(true)}
+    <div className="flex min-h-screen bg-[#070709] text-zinc-100 selection:bg-indigo-500 selection:text-white font-sans antialiased">
+      {/* Toast Notifications */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      {/* Global Search Modal (Ctrl+K) */}
+      <GlobalSearchModal
+        isOpen={isGlobalSearchOpen}
+        onClose={() => setIsGlobalSearchOpen(false)}
+        onNavigate={(view) => {
+          setCurrentView(view);
+          setIsGlobalSearchOpen(false);
+        }}
+        data={{
+          codes,
+          notes: notes.filter(n => !n.trash),
+          files: files.filter(f => !f.trash),
+          projects,
+          ideas,
+          links,
+          studies,
+          games
+        }}
         t={t}
-        currentUser={currentUser}
       />
 
-      <main className="flex-1 ml-[70px] md:ml-[250px] p-[25px_20px] md:p-[32px_38px] transition-all max-w-[1400px]">
-        <Topbar 
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
+      {/* Sidebar Navigation */}
+      <Sidebar
+        currentView={currentView}
+        onChangeView={setCurrentView}
+        isOpenMobile={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
+        t={t}
+        currentUser={currentUser}
+        counts={counts}
+      />
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-[260px] transition-all">
+        {/* Top Header */}
+        <Topbar
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+          onOpenSearch={() => setIsGlobalSearchOpen(true)}
           language={language}
           onLanguageChange={handleLanguageChange}
-          t={t}
-          user={currentUser}
+          currentTheme={theme}
+          onToggleTheme={handleToggleTheme}
+          currentUser={currentUser}
           onLogout={handleLogout}
+          onChangeView={setCurrentView}
+          onOpenNewCode={() => setCurrentView('codigos')}
+          onOpenNewNote={() => setIsNoteModalOpen(true)}
+          onOpenNewProject={() => setCurrentView('projetos')}
+          onOpenNewLink={() => setCurrentView('links')}
+          onOpenNewIdea={() => setCurrentView('ideias')}
+          onOpenUploadFile={() => setIsUploadModalOpen(true)}
+          t={t}
         />
 
-        {currentView === 'inicio' && (
-          <>
-            <div className="fixed inset-0 z-[-1] opacity-70 dark:opacity-40">
-              <DiceWaveField background="transparent" baseColor="#888888" accentColor="#6c5ce7" glow="rgba(108, 92, 231, 0.05)" />
-            </div>
-            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
-              <header>
-                <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">
-                  {t('welcome').replace('User', currentUser.name.split(' ')[0])}
-                </h1>
-                <p className="text-[#777] text-[14px] mb-[32px]">{t('subtitle')}</p>
-              </header>
+        {/* View Switcher Container */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto relative">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentView}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              {/* 1. Início / Dashboard */}
+              {currentView === 'inicio' && (
+                <DashboardView
+                  currentUser={currentUser}
+                  onChangeView={setCurrentView}
+                  codes={codes}
+                  files={files.filter(f => !f.trash)}
+                  notes={notes.filter(n => !n.trash)}
+                  projects={projects}
+                  ideas={ideas}
+                  onOpenNewCode={() => setCurrentView('codigos')}
+                  onOpenNewNote={() => setIsNoteModalOpen(true)}
+                  onOpenNewProject={() => setCurrentView('projetos')}
+                  onOpenUploadFile={() => setIsUploadModalOpen(true)}
+                  t={t}
+                />
+              )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-[15px] mb-[40px]">
-              <div className="stat-card-custom rounded-[18px] p-[22px] min-h-[120px]">
-                <h3 className="text-[30px] font-[800] mb-[6px]">{stats.files}</h3>
-                <p className="text-[#777] text-[13px] uppercase">{t('files')}</p>
-              </div>
-              <div className="stat-card-custom rounded-[18px] p-[22px] min-h-[120px]">
-                <h3 className="text-[30px] font-[800] mb-[6px]">{stats.notes}</h3>
-                <p className="text-[#777] text-[13px] uppercase">{t('notes')}</p>
-              </div>
-              <div className="stat-card-custom rounded-[18px] p-[22px] min-h-[120px]">
-                <h3 className="text-[30px] font-[800] mb-[6px]">{stats.favorites}</h3>
-                <p className="text-[#777] text-[13px] uppercase">{t('favorites')}</p>
-              </div>
-              <div className="stat-card-custom rounded-[18px] p-[22px] min-h-[120px]">
-                <h3 className="text-[30px] font-[800] mb-[6px]">{stats.protected}</h3>
-                <p className="text-[#777] text-[13px] uppercase">{t('protected')}</p>
-              </div>
-            </div>
+              {/* 2. Códigos */}
+              {currentView === 'codigos' && (
+                <CodesView
+                  codes={codes}
+                  onSaveCode={handleSaveCode}
+                  onDeleteCode={handleDeleteCode}
+                  onToggleFavorite={handleToggleCodeFavorite}
+                  onDuplicateCode={handleDuplicateCode}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
 
-            <div>
-              <div className="flex justify-between items-center mb-[18px]">
-                <h2 className="text-[20px] font-[700]">{t('yourFiles')}</h2>
-                <button 
-                  onClick={() => setIsUploadModalOpen(true)}
-                  className="border-none px-[18px] py-[12px] rounded-[11px] bg-white text-black text-[13px] font-[700] transition-all duration-200 hover:-translate-y-[2px] hover:shadow-[0_10px_35px_rgba(255,255,255,0.12)] active:translate-y-0 cursor-pointer"
-                >
-                  {t('add')}
-                </button>
-              </div>
+              {/* 3. Arquivos */}
+              {currentView === 'arquivos' && (
+                <FilesView
+                  files={files}
+                  onOpenFileModal={() => setIsUploadModalOpen(true)}
+                  onToggleFavorite={handleToggleFavoriteFile}
+                  onMoveToTrash={handleMoveFileToTrash}
+                  onClickFile={(file) => setViewingItem(file)}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-[16px]">
-                {allActiveItems.length === 0 ? renderEmptyState('📂', t('noFiles'), t('noFilesSub')) : allActiveItems.map(item => (
-                  <FileCard 
-                    key={`item-${item.id}`}
-                    item={item}
-                    isNote={'title' in item}
-                    onToggleFavorite={'title' in item ? handleToggleFavoriteNote : handleToggleFavoriteFile}
-                    onDelete={'title' in item ? handleMoveToTrashNote : handleMoveToTrashFile}
-                    onClick={setViewingItem}
+              {/* 4. Notas */}
+              {currentView === 'notas' && (
+                <NotesView
+                  notes={notes}
+                  onSaveNote={handleAddNote}
+                  onMoveToTrash={handleMoveNoteToTrash}
+                  onToggleFavorite={handleToggleFavoriteNote}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
+
+              {/* 5. Projetos */}
+              {currentView === 'projetos' && (
+                <ProjectsView
+                  projects={projects}
+                  onSaveProject={handleSaveProject}
+                  onDeleteProject={handleDeleteProject}
+                  onToggleFavorite={handleToggleProjectFavorite}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
+
+              {/* 6. Jogos */}
+              {currentView === 'jogos' && (
+                <GamesView
+                  games={games}
+                  onSaveGame={handleSaveGame}
+                  onDeleteGame={handleDeleteGame}
+                  onToggleFavorite={handleToggleGameFavorite}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
+
+              {/* 7. Galeria */}
+              {currentView === 'galeria' && (
+                <GalleryView
+                  gallery={gallery}
+                  onSaveItem={handleSaveGalleryItem}
+                  onDeleteItem={handleDeleteGalleryItem}
+                  onToggleFavorite={handleToggleGalleryFavorite}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
+
+              {/* 8. Links */}
+              {currentView === 'links' && (
+                <LinksView
+                  links={links}
+                  onSaveLink={handleSaveLink}
+                  onDeleteLink={handleDeleteLink}
+                  onToggleFavorite={handleToggleLinkFavorite}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
+
+              {/* 9. Ferramentas / Laboratório */}
+              {currentView === 'ferramentas' && (
+                <ToolsLabView
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
+
+              {/* 10. Estudos */}
+              {currentView === 'estudos' && (
+                <StudiesView
+                  studies={studies}
+                  onSaveStudy={handleSaveStudy}
+                  onDeleteStudy={handleDeleteStudy}
+                  onToggleFavorite={handleToggleStudyFavorite}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
+
+              {/* 11. Ideias */}
+              {currentView === 'ideias' && (
+                <IdeasView
+                  ideas={ideas}
+                  onSaveIdea={handleSaveIdea}
+                  onDeleteIdea={handleDeleteIdea}
+                  onToggleFavorite={handleToggleIdeaFavorite}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
+
+              {/* 12. Favoritos */}
+              {currentView === 'favoritos' && (
+                <FavoritesView
+                  codes={codes}
+                  files={files}
+                  notes={notes}
+                  projects={projects}
+                  games={games}
+                  gallery={gallery}
+                  links={links}
+                  studies={studies}
+                  ideas={ideas}
+                  onChangeView={setCurrentView}
+                  onToggleCodeFavorite={handleToggleCodeFavorite}
+                  onToggleFileFavorite={handleToggleFavoriteFileDirect}
+                  onToggleNoteFavorite={handleToggleFavoriteNote}
+                  onToggleProjectFavorite={handleToggleProjectFavorite}
+                  onToggleLinkFavorite={handleToggleLinkFavorite}
+                  onToggleIdeaFavorite={handleToggleIdeaFavorite}
+                  t={t}
+                />
+              )}
+
+              {/* 13. Lixeira */}
+              {currentView === 'lixeira' && (
+                <div className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5">
+                        <Trash2 className="text-red-400" size={28} />
+                        <span>{t('bin')}</span>
+                      </h1>
+                      <p className="text-zinc-400 text-sm mt-1">
+                        Itens excluídos recentemente
+                      </p>
+                    </div>
+
+                    {trashItems.length > 0 && (
+                      <button
+                        onClick={handleEmptyTrash}
+                        className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 text-xs sm:text-sm font-semibold transition-all cursor-pointer self-start sm:self-auto"
+                      >
+                        <AlertTriangle size={16} />
+                        <span>Esvaziar Lixeira</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {trashItems.length === 0 ? (
+                    <div className="rounded-2xl border border-white/[0.08] p-16 text-center bg-zinc-900/30">
+                      <Trash2 size={44} className="mx-auto text-zinc-600 mb-3" />
+                      <h3 className="text-base font-bold text-zinc-200 mb-1">{t('emptyTrash')}</h3>
+                      <p className="text-xs text-zinc-400">Nenhum arquivo ou nota excluída recentemente.</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                      {trashItems.map(item => (
+                        <FileCard
+                          key={`trash-${item.id}`}
+                          item={item}
+                          isNote={'title' in item}
+                          onToggleFavorite={() => {}}
+                          onClick={() => {}}
+                          onRestore={'title' in item ? handleRestoreNote : handleRestoreFile}
+                          onDelete={'title' in item ? handlePermanentDeleteNote : handlePermanentDeleteFile}
+                          t={t}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 14. Perfil */}
+              {currentView === 'perfil' && (
+                <ProfileView
+                  currentUser={currentUser}
+                  onUpdateProfile={handleUpdateUser}
+                  stats={{
+                    codes: counts.codes,
+                    files: counts.files,
+                    notes: counts.notes,
+                    projects: counts.projects,
+                    ideas: counts.ideas,
+                  }}
+                  showToast={showToast}
+                  t={t}
+                />
+              )}
+
+              {/* 15. Configurações */}
+              {currentView === 'configuracoes' && (
+                <div className="max-w-4xl mx-auto space-y-6">
+                  <SettingsScreen
+                    language={language}
+                    onLanguageChange={handleLanguageChange}
+                    onLogout={handleLogout}
+                    currentUser={currentUser}
+                    onUpdateUser={handleUpdateUser}
                     t={t}
                   />
-                ))}
-              </div>
-            </div>
-          </motion.section>
-          </>
-        )}
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
 
-        {currentView === 'arquivos' && (
-          <>
-            <div className="fixed inset-0 z-[-1] opacity-70 dark:opacity-40">
-              <DottedBackground 
-                bgColor="transparent" 
-                colors={["#6c5ce7", "#4834d4", "#292929", "#111111"]}
-                cellSize={20}
-                gamma={4}
-                useGlyphAtlas={false}
-              />
-            </div>
-            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
-            <header>
-              <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">{t('filesTitle')}</h1>
-              <p className="text-[#777] text-[14px] mb-[32px]">{t('filesSubtitle')}</p>
-            </header>
-
-
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-[16px] mt-4">
-              {allActiveItems.length === 0 ? renderEmptyState('📂', t('noFiles')) : allActiveItems.map(item => (
-                <FileCard 
-                  key={`item-${item.id}`}
-                  item={item}
-                  isNote={'title' in item}
-                  onToggleFavorite={'title' in item ? handleToggleFavoriteNote : handleToggleFavoriteFile}
-                  onDelete={'title' in item ? handleMoveToTrashNote : handleMoveToTrashFile}
-                  onClick={setViewingItem}
-                  t={t}
-                />
-              ))}
-            </div>
-          </motion.section>
-          </>
-        )}
-
-        {currentView === 'favoritos' && (
-          <>
-            <div className="fixed inset-0 z-[-1] opacity-70 dark:opacity-40">
-              <PixelReveal 
-                background="transparent" 
-                palette={["#6c5ce7", "#4834d4", "#111111"]}
-              />
-            </div>
-            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
-            <header>
-              <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">⭐ {t('favorites')}</h1>
-              <p className="text-[#777] text-[14px] mb-[32px]">{t('yourImportantFiles')}</p>
-            </header>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-[16px]">
-              {favorites.length === 0 ? renderEmptyState('⭐', t('noFavorites')) : favorites.map(item => (
-                <FileCard 
-                  key={`item-${item.id}`}
-                  item={item}
-                  isNote={'title' in item}
-                  onToggleFavorite={'title' in item ? handleToggleFavoriteNote : handleToggleFavoriteFile}
-                  onDelete={'title' in item ? handleMoveToTrashNote : handleMoveToTrashFile}
-                  onClick={setViewingItem}
-                  t={t}
-                />
-              ))}
-            </div>
-          </motion.section>
-          </>
-        )}
-
-        {currentView === 'lixeira' && (
-          <>
-            <div className="fixed inset-0 z-[-1] opacity-70 dark:opacity-40">
-              <AsciiFire 
-                backgroundColor="transparent" 
-                palette="custom" 
-                shades={["#111111", "#292929", "#4834d4", "#6c5ce7", "#a29bfe", "#ffffff"]} 
-                sparkColor="#a29bfe"
-                style={{ width: "100%", height: "100%" }}
-              />
-            </div>
-            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-[32px]">
-            <header>
-              <h1 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-1.5px] mb-[8px]">🗑️ {t('bin')}</h1>
-              <p className="text-[#777] text-[14px] mb-[32px]">{t('recentlyDeleted')}</p>
-            </header>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-[16px]">
-              {trashItems.length === 0 ? renderEmptyState('🗑️', t('emptyTrash')) : trashItems.map(item => (
-                <FileCard 
-                  key={`trash-${item.id}`}
-                  item={item}
-                  isNote={'title' in item}
-                  onToggleFavorite={() => {}}
-                  onClick={() => {}}
-                  onRestore={'title' in item ? handleRestoreNote : handleRestoreFile}
-                  onDelete={'title' in item ? handlePermanentDeleteNote : handlePermanentDeleteFile}
-                  t={t}
-                />
-              ))}
-            </div>
-          </motion.section>
-          </>
-        )}
-
-        {currentView === 'configuracoes' && (
-          <>
-            <div className="fixed inset-0 z-[-1] opacity-60 dark:opacity-30">
-              <InfiniteStairs 
-                background="transparent" 
-                baseColor="#888888" 
-                accentColor="#6c5ce7" 
-                accentMix={30}
-              />
-            </div>
-            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-              <SettingsScreen 
-                language={language}
-                onLanguageChange={handleLanguageChange}
-                onLogout={handleLogout}
-                currentUser={currentUser}
-                onUpdateUser={handleUpdateUser}
-                t={t}
-              />
-            </motion.section>
-          </>
-        )}
-      </main>
-
-      <AnimatePresence>
-        {milestoneMsg && (
-          <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 50, scale: 0.9 }}
-            className="fixed bottom-[40px] left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#7c3aed] to-[#4f46e5] text-white px-[24px] py-[16px] rounded-[16px] font-bold shadow-[0_10px_40px_rgba(124,58,237,0.5)] z-[9999] flex items-center gap-[12px] whitespace-nowrap text-[16px]"
-          >
-            <span className="text-[24px]">🏆</span>
-            {milestoneMsg}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <UploadModal 
-        isOpen={isUploadModalOpen} 
-        onClose={() => setIsUploadModalOpen(false)} 
-        onSave={handleAddFile} 
+      {/* Global Action Modals */}
+      <UploadModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        onSave={handleAddFile}
         t={t}
         currentImageCount={files.filter(f => f.type?.startsWith('image/') && !f.trash).length}
         isGuest={currentUser?.isGuest}
         totalFilesCount={files.filter(f => !f.trash).length}
       />
-      
-      <NoteModal 
-        isOpen={isNoteModalOpen} 
-        onClose={() => setIsNoteModalOpen(false)} 
-        onSave={handleAddNote} 
+
+      <NoteModal
+        isOpen={isNoteModalOpen}
+        onClose={() => setIsNoteModalOpen(false)}
+        onSave={handleAddNote}
         t={t}
       />
 

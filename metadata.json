@@ -1,6 +1,6 @@
 {
-  "name": "Hello User File Manager",
-  "description": "A personal file and notes management application.",
+  "name": "Olá Visitante",
+  "description": "Central pessoal digital moderna para organizar códigos, projetos, notas, arquivos, ideias e ferramentas.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
